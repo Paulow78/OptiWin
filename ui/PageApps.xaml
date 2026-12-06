@@ -3,11 +3,12 @@
   <StackPanel DockPanel.Dock="Top" Margin="32,22,32,0">
     <TextBlock Text="Applications" Style="{StaticResource TxtTitle}"/>
     <TextBlock x:Name="Sub" Style="{StaticResource TxtMuted}" FontSize="14" Margin="0,4,0,14" Text="Retirez ce qui encombre, installez l'essentiel en une fois."/>
-    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+    <WrapPanel Margin="0,0,0,14">
       <RadioButton x:Name="TabRemove" Style="{StaticResource Pill}" GroupName="AppTabs" Content="Retirer" IsChecked="True"/>
       <RadioButton x:Name="TabInstall" Style="{StaticResource Pill}" GroupName="AppTabs" Content="Installer"/>
       <RadioButton x:Name="TabUpgrade" Style="{StaticResource Pill}" GroupName="AppTabs" Content="Mettre à jour"/>
-    </StackPanel>
+      <RadioButton x:Name="TabSearch" Style="{StaticResource Pill}" GroupName="AppTabs" Content="Recherche winget"/>
+    </WrapPanel>
   </StackPanel>
 
   <Grid>
@@ -15,7 +16,7 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="32,0,32,12" Padding="20,12">
         <DockPanel>
-          <Button x:Name="BtnRemove" DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" Content="Retirer la sélection" Padding="18,8" IsEnabled="False"/>
+          <Button x:Name="BtnRemove" DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" Content="Retirer la sélection" Padding="18,8" IsEnabled="False" Margin="14,0,0,0"/>
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="RemoveInfo" Text="Recherche des applications installées…" Style="{StaticResource TxtBody}" FontWeight="SemiBold"/>
             <TextBlock Text="Toujours réinstallables depuis le Microsoft Store. Le Store et les composants système ne sont jamais proposés." Style="{StaticResource TxtSmall}"/>
@@ -45,17 +46,26 @@
   <Grid x:Name="PanelInstall" Visibility="Collapsed">
     <DockPanel>
       <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="32,0,32,12" Padding="20,12">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Button x:Name="BtnInstallNone" Style="{StaticResource BtnGhost}" Content="Tout décocher" Margin="0,0,6,0" Visibility="Collapsed"/>
-            <Button x:Name="BtnInstall" Style="{StaticResource BtnPrimary}" Content="Installer la sélection" Padding="18,8" IsEnabled="False"/>
-          </StackPanel>
-          <TextBox x:Name="InstallSearch" DockPanel.Dock="Right" Width="210" Margin="12,0" VerticalAlignment="Center" Tag="Rechercher un logiciel (Ctrl+F)"/>
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="InstallInfo" Text="Choisissez vos logiciels" Style="{StaticResource TxtBody}" FontWeight="SemiBold"/>
-            <TextBlock x:Name="InstallNote" Text="Téléchargés depuis les sources officielles via winget. Installer un logiciel vaut acceptation de la licence de son éditeur." Style="{StaticResource TxtSmall}"/>
-          </StackPanel>
-        </DockPanel>
+        <StackPanel>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="BtnInstallNone" Style="{StaticResource BtnGhost}" Content="Tout décocher" Margin="0,0,6,0" Visibility="Collapsed"/>
+              <Button x:Name="BtnInstall" Style="{StaticResource BtnPrimary}" Content="Installer la sélection" Padding="18,8" IsEnabled="False"/>
+            </StackPanel>
+            <TextBox x:Name="InstallSearch" DockPanel.Dock="Right" Width="210" Margin="12,0" VerticalAlignment="Center" Tag="Filtrer le catalogue (Ctrl+F)"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="InstallInfo" Text="Choisissez vos logiciels" Style="{StaticResource TxtBody}" FontWeight="SemiBold"/>
+              <TextBlock x:Name="InstallNote" Text="Téléchargés depuis les sources officielles via winget. Installer un logiciel vaut acceptation de la licence de son éditeur." Style="{StaticResource TxtSmall}"/>
+            </StackPanel>
+          </DockPanel>
+          <WrapPanel Margin="0,10,0,0">
+            <TextBlock Text="Packs rapides :" Style="{StaticResource TxtSmall}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Button x:Name="BtnPackEss" Content="Essentiels" Padding="10,4" FontSize="12" Margin="0,0,6,0"/>
+            <Button x:Name="BtnPackProd" Content="Productivité" Padding="10,4" FontSize="12" Margin="0,0,6,0"/>
+            <Button x:Name="BtnPackPerso" Content="Personnalisation Windows" Padding="10,4" FontSize="12" Margin="0,0,6,0"/>
+            <Button x:Name="BtnPackDev" Content="Développement" Padding="10,4" FontSize="12"/>
+          </WrapPanel>
+        </StackPanel>
       </Border>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <ItemsControl x:Name="InstallGroups" Margin="32,0,32,28">
@@ -91,7 +101,7 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="32,0,32,12" Padding="20,12">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
             <Button x:Name="BtnUpgradeAll" Style="{StaticResource BtnGhost}" Content="Tout cocher" Margin="0,0,2,0"/>
             <Button x:Name="BtnUpgradeNone" Style="{StaticResource BtnGhost}" Content="Tout décocher" Margin="0,0,8,0"/>
             <Button x:Name="BtnUpgradeScan" Margin="0,0,8,0" ToolTip="F5">
@@ -132,6 +142,55 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock x:Name="UpgradeEmpty" Style="{StaticResource TxtEmpty}" VerticalAlignment="Top" Margin="0,42,0,0"/>
+      </Grid>
+    </DockPanel>
+  </Grid>
+
+  <!-- Recherche universelle winget (inspiré d'UniGetUI) -->
+  <Grid x:Name="PanelSearch" Visibility="Collapsed">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="32,0,32,12" Padding="20,14">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,10">
+            <Button x:Name="BtnLaunchUniGet" DockPanel.Dock="Right" Style="{StaticResource BtnGhost}" Padding="11,6" Margin="12,0,0,0" ToolTip="Télécharge et lance UniGetUI portable (winget + Scoop + Chocolatey)">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoPackage}"/>
+                <TextBlock Text="Ouvrir UniGetUI complet" Margin="7,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Rechercher n'importe quel logiciel dans winget" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="WingetSearchInfo" Text="Explorez les milliers de logiciels du dépôt officiel Microsoft winget sans quitter OptiTech." Style="{StaticResource TxtSmall}"/>
+            </StackPanel>
+          </DockPanel>
+          <DockPanel>
+            <Button x:Name="BtnWingetSearch" DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" Padding="18,8" Margin="10,0,0,0">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoSearch}"/>
+                <TextBlock Text="Chercher" Margin="7,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <TextBox x:Name="WingetSearchBox" Tag="Ex. Notion, 7zip, ffmpeg, Blender, Rufus, PowerToys…"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <Grid>
+        <ItemsControl x:Name="WingetSearchList" Style="{StaticResource VirtList}" Padding="32,0,32,28">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Row}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Installer" Command="{Binding InstallCmd}" Style="{StaticResource BtnPrimary}" Padding="14,5" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource TxtRow}"/>
+                    <TextBlock Text="{Binding Meta}" Style="{StaticResource TxtSmall}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="WingetSearchEmpty" Style="{StaticResource TxtEmpty}" VerticalAlignment="Top" Margin="0,42,0,0" Text="Saisissez le nom d'un logiciel ci-dessus puis cliquez sur Chercher."/>
       </Grid>
     </DockPanel>
   </Grid>

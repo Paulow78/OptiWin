@@ -44,13 +44,25 @@ namespace OptiTech
                 B("Microsoft.BingNews", "Actualités", true, "Flux d'actualités MSN"),
                 B("Microsoft.BingWeather", "Météo", false, "Pratique pour certains"),
                 B("Microsoft.BingSearch", "Recherche Bing", true, "Intégration Bing"),
+                B("Microsoft.BingFinance", "Finance MSN", true, "Flux boursier MSN"),
+                B("Microsoft.BingSports", "Sports MSN", true, "Flux sportif MSN"),
+                B("Microsoft.BingTravel", "Voyages MSN", true, "Application obsolète"),
+                B("Microsoft.BingFoodAndDrink", "Cuisine MSN", true, "Application obsolète"),
+                B("Microsoft.BingHealthAndFitness", "Santé MSN", true, "Application obsolète"),
                 B("Microsoft.GetHelp", "Obtenir de l'aide", true, "Rarement utilisé"),
                 B("Microsoft.Getstarted", "Astuces", true, "Promotion de fonctionnalités"),
                 B("Microsoft.MicrosoftOfficeHub", "Microsoft 365 (raccourci)", true, "Publicité pour l'abonnement"),
                 B("Microsoft.MicrosoftSolitaireCollection", "Solitaire Collection", true, "Contient de la publicité"),
+                B("Microsoft.MicrosoftJournal", "Microsoft Journal", true, "Prise de notes stylet"),
+                B("Microsoft.Office.Sway", "Sway", true, "Présentations en ligne Microsoft"),
+                B("Microsoft.NetworkSpeedTest", "Test de débit", true, "Application Microsoft obsolète"),
+                B("Microsoft.OneConnect", "Forfaits mobiles", true, "Connectivité cellulaire rarement utile"),
+                B("Microsoft.Print3D", "Impression 3D", true, "Imprimantes 3D uniquement"),
+                B("Microsoft.Messaging", "Messagerie", true, "Application obsolète"),
                 B("Microsoft.People", "Contacts", true, "Application obsolète"),
                 B("Microsoft.PowerAutomateDesktop", "Power Automate", true, "Automatisation pour professionnels"),
                 B("Microsoft.Todos", "To Do", false, "Listes de tâches"),
+                B("Microsoft.WindowsCommunicationsApps", "Courrier et Calendrier", true, "Remplacé par Outlook / webmail"),
                 B("Microsoft.WindowsFeedbackHub", "Hub de commentaires", true, "Envoi d'avis à Microsoft"),
                 B("Microsoft.WindowsMaps", "Cartes", true, "Application obsolète"),
                 B("Microsoft.WindowsSoundRecorder", "Enregistreur vocal", false, ""),
@@ -72,6 +84,7 @@ namespace OptiTech
                 B("Microsoft.Wallet", "Portefeuille", true, ""),
                 B("Microsoft.549981C3F5F10", "Cortana", true, "Service arrêté"),
                 B("Microsoft.Copilot", "Copilot", false, "Assistant IA de Microsoft"),
+                B("Microsoft.Windows.Ai.Copilot.Provider", "Fournisseur Copilot IA", false, "Extension IA Windows"),
                 B("Microsoft.Windows.DevHome", "Dev Home", true, "Pour développeurs, abandonné"),
                 B("Microsoft.OutlookForWindows", "Outlook (nouveau)", false, ""),
                 B("MicrosoftCorporationII.MicrosoftFamily", "Family Safety", true, "Contrôle parental"),
@@ -85,6 +98,7 @@ namespace OptiTech
                 B("Facebook.", "Facebook / Instagram", true, "Installés d'office"),
                 B("BytedancePte.", "TikTok", true, "Installé d'office"),
                 B("AmazonVideo.PrimeVideo", "Prime Video", true, "Installé d'office"),
+                B("7EE7776C.LinkedInforWindows", "LinkedIn", true, "Installé d'office"),
                 B("Netflix", "Netflix", false, ""),
                 B("22364Disney.", "Disney+", true, "Installé d'office"),
                 B("Microsoft.Advertising.Xaml", "Bibliothèque publicitaire", true, "Ancienne, inutile"),
@@ -140,14 +154,20 @@ namespace OptiTech
                 S("Brave.Brave", "Brave", "Navigateurs", "Bloqueur de pubs intégré"),
                 S("LibreWolf.LibreWolf", "LibreWolf", "Navigateurs", "Firefox centré confidentialité"),
 
+                S("Microsoft.PowerToys", "PowerToys", "Personnalisation", "FancyZones, Command Palette, Color Picker (Microsoft)"),
+                S("CharlesMilette.TranslucentTB", "TranslucentTB", "Personnalisation", "Barre des tâches transparente ou acrylique ultra-légère"),
+                S("RamenSoftware.Windhawk", "Windhawk", "Personnalisation", "Marketplace de mods pour personnaliser Windows 11"),
+                S("valinet.ExplorerPatcher", "ExplorerPatcher", "Personnalisation", "Retrouve la barre des tâches et l'interface classiques"),
+
                 S("7zip.7zip", "7-Zip", "Utilitaires", "Archives"),
                 S("voidtools.Everything", "Everything", "Utilitaires", "Recherche instantanée de fichiers"),
-                S("Microsoft.PowerToys", "PowerToys", "Utilitaires", "Boîte à outils Microsoft"),
+                S("MartiCliment.UniGetUI", "UniGetUI", "Utilitaires", "Interface graphique complète pour winget, Scoop et Chocolatey"),
                 S("Notepad++.Notepad++", "Notepad++", "Utilitaires", "Éditeur de texte"),
                 S("ShareX.ShareX", "ShareX", "Utilitaires", "Captures d'écran"),
                 S("SumatraPDF.SumatraPDF", "Sumatra PDF", "Utilitaires", "Lecteur PDF très léger"),
                 S("qBittorrent.qBittorrent", "qBittorrent", "Utilitaires", "Client BitTorrent libre, sans publicité"),
-                S("LocalSend.LocalSend", "LocalSend", "Utilitaires", "Partage local PC / téléphone sans cloud"),
+                S("LocalSend.LocalSend", "LocalSend", "Utilitaires", "Partage local PC / téléphone / TV sans cloud"),
+                S("Genymobile.scrcpy", "scrcpy", "Utilitaires", "Affichage et contrôle d'écran Android en direct"),
                 S("RustDesk.RustDesk", "RustDesk", "Utilitaires", "Prise en main à distance libre"),
 
                 S("VideoLAN.VLC", "VLC", "Multimédia", "Lit tout"),
@@ -200,6 +220,18 @@ namespace OptiTech
             };
         }
 
+        public static string[] QuickPackIds(string pack)
+        {
+            switch (pack)
+            {
+                case "essentials": return new[] { "Mozilla.Firefox", "7zip.7zip", "VideoLAN.VLC", "SumatraPDF.SumatraPDF", "LocalSend.LocalSend" };
+                case "productivity": return new[] { "Microsoft.PowerToys", "voidtools.Everything", "Notepad++.Notepad++", "ShareX.ShareX", "Obsidian.Obsidian" };
+                case "personalize": return new[] { "Microsoft.PowerToys", "CharlesMilette.TranslucentTB", "RamenSoftware.Windhawk", "MartiCliment.UniGetUI" };
+                case "dev": return new[] { "Microsoft.VisualStudioCode", "Git.Git", "Microsoft.WindowsTerminal", "Python.Python.3.13", "7zip.7zip" };
+                default: return new string[0];
+            }
+        }
+
         public static bool WingetAvailable()
         {
             try { return Proc.Run("winget.exe", "--version", null) == 0; } catch { return false; }
@@ -209,8 +241,14 @@ namespace OptiTech
 
         public static int Install(SoftApp a, Job job)
         {
-            job.Status("Installation de " + a.Label);
-            var baseArgs = "install --id \"" + a.Id + "\" --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity";
+            return InstallById(a.Id, a.Label, job);
+        }
+
+        public static int InstallById(string id, string label, Job job)
+        {
+            if (string.IsNullOrWhiteSpace(id) || !SafePkgId.IsMatch(id)) throw new InvalidOperationException("Identifiant de paquet invalide.");
+            job.Status("Installation de " + (string.IsNullOrWhiteSpace(label) ? id : label));
+            var baseArgs = "install --id \"" + id + "\" --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity";
             var code = Proc.Run("winget.exe", baseArgs,
                 l => { if (l.Length > 3 && !l.Contains("█") && !l.Contains("▒")) job.Log(l.Trim()); }, job.Token);
             if (code == WingetAdminScopeBlocked)
@@ -220,6 +258,57 @@ namespace OptiTech
                     l => { if (l.Length > 3 && !l.Contains("█") && !l.Contains("▒")) job.Log(l.Trim()); }, job.Token);
             }
             return code;
+        }
+
+        /// <summary>Recherche en direct dans tout le dépôt officiel winget (inspiré d'UniGetUI).</summary>
+        public static List<WingetSearchHit> SearchWinget(string query, CancellationToken ct)
+        {
+            var q = (query ?? "").Trim().Replace("\"", "");
+            if (q.Length < 2) return new List<WingetSearchHit>();
+            var sb = new System.Text.StringBuilder();
+            Proc.Run("winget.exe", "search \"" + q + "\" --source winget --accept-source-agreements --disable-interactivity -n 30",
+                l => { lock (sb) sb.AppendLine(l); }, ct);
+            return ParseWingetSearch(sb.ToString());
+        }
+
+        /// <summary>Lit le tableau renvoyé par « winget search », quelle que soit la langue de Windows.</summary>
+        public static List<WingetSearchHit> ParseWingetSearch(string output)
+        {
+            var res = new List<WingetSearchHit>();
+            if (string.IsNullOrWhiteSpace(output)) return res;
+            var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            int sep = -1;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var t = lines[i].Trim();
+                if (t.Length >= 16 && t.All(c => c == '-')) { sep = i; break; }
+            }
+            if (sep <= 0) return res;
+
+            var header = lines[sep - 1];
+            var cols = System.Text.RegularExpressions.Regex.Matches(header, @"\S+");
+            if (cols.Count < 3) return res;
+            int idCol = cols[1].Index, verCol = cols[2].Index;
+            int matchCol = cols.Count >= 4 ? cols[3].Index : -1;
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = sep + 1; i < lines.Length; i++)
+            {
+                var l = lines[i];
+                if (l.Length <= verCol) continue;
+                var name = Slice(l, 0, idCol);
+                var id = Slice(l, idCol, verCol);
+                var ver = matchCol > verCol ? Slice(l, verCol, matchCol) : Slice(l, verCol, l.Length);
+                if (!SafePkgId.IsMatch(id))
+                {
+                    var parts = System.Text.RegularExpressions.Regex.Split(l.Trim(), @"\s{2,}");
+                    if (parts.Length < 3 || !SafePkgId.IsMatch(parts[1])) continue;
+                    name = parts[0]; id = parts[1]; ver = parts[2];
+                }
+                if (string.IsNullOrEmpty(name) || !seen.Add(id)) continue;
+                res.Add(new WingetSearchHit { Name = name, Id = id, Version = ver });
+            }
+            return res;
         }
 
         /// <summary>Liste les logiciels installés disposant d'une mise à jour via winget.</summary>
@@ -293,6 +382,15 @@ namespace OptiTech
             return Proc.Run("winget.exe", "upgrade --id \"" + a.Id + "\" --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity",
                 l => { if (l.Length > 3 && !l.Contains("█") && !l.Contains("▒")) job.Log(l.Trim()); }, job.Token);
         }
+    }
+
+    public sealed class WingetSearchHit : Bindable
+    {
+        public string Name { get; set; }
+        public string Id { get; set; }
+        public string Version { get; set; }
+        public string Meta { get { return Id + (string.IsNullOrEmpty(Version) ? "" : "  ·  v" + Version); } }
+        public System.Windows.Input.ICommand InstallCmd { get; set; }
     }
 
     public sealed class UpgradeApp : Bindable

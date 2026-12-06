@@ -109,23 +109,27 @@ namespace OptiTech
     {
         readonly ComboBox baseCombo, afterCombo;
         readonly StackPanel table;
-        readonly ItemsControl metricRows, diskList, procList, netList, crashList;
-        readonly TextBlock note, empty, diskStatus, procStatus, netStatus, crashStatus, batteryText;
+        readonly ItemsControl metricRows, diskList, procList, netList, crashList, wirelessList;
+        readonly TextBlock note, empty, diskStatus, procStatus, netStatus, crashStatus, batteryText, wirelessStatus, batteryHubLabel;
         readonly FrameworkElement batteryBox;
-        readonly Button btnMeasure, btnClear, btnProcs;
-        bool disksLoaded, filling, procsBusy;
+        readonly Button btnMeasure, btnClear, btnProcs, btnWirelessRefresh;
+        bool disksLoaded, filling, procsBusy, wirelessBusy;
 
         public DiagnosticPage()
         {
             View = (FrameworkElement)Ui.Load("PageDiagnostic.xaml");
             baseCombo = F<ComboBox>("BaseCombo"); afterCombo = F<ComboBox>("AfterCombo"); table = F<StackPanel>("MetricTable");
             metricRows = F<ItemsControl>("MetricRows"); diskList = F<ItemsControl>("DiskList"); procList = F<ItemsControl>("ProcList");
-            netList = F<ItemsControl>("NetList"); crashList = F<ItemsControl>("CrashList");
+            netList = F<ItemsControl>("NetList"); crashList = F<ItemsControl>("CrashList"); wirelessList = F<ItemsControl>("WirelessList");
             note = F<TextBlock>("MetricNote"); empty = F<TextBlock>("MetricEmpty"); diskStatus = F<TextBlock>("DiskStatus"); procStatus = F<TextBlock>("ProcStatus");
             netStatus = F<TextBlock>("NetStatus"); crashStatus = F<TextBlock>("CrashStatus"); batteryText = F<TextBlock>("BatteryText");
+            wirelessStatus = F<TextBlock>("WirelessStatus"); batteryHubLabel = F<TextBlock>("BatteryHubLabel");
             batteryBox = F<FrameworkElement>("BatteryBox");
             btnMeasure = F<Button>("BtnMeasure"); btnClear = F<Button>("BtnClearMetrics"); btnProcs = F<Button>("BtnProcs");
+            btnWirelessRefresh = F<Button>("BtnWirelessRefresh");
             btnProcs.Click += delegate { LoadProcs(); };
+            btnWirelessRefresh.Click += delegate { LoadWireless(); };
+            F<Button>("BtnBatteryHub").Click += delegate { LaunchBatteryHub(); };
             baseCombo.SelectionChanged += delegate { if (!filling) Compare(); };
             afterCombo.SelectionChanged += delegate { if (!filling) Compare(); };
             btnMeasure.Click += delegate { Measure(); };
@@ -142,10 +146,51 @@ namespace OptiTech
         {
             Reload();
             LoadProcs();
+            LoadWireless();
             LoadNetworkAndStability();
             if (!disksLoaded) LoadDisks();
         }
-        public override void OnRefresh() { Reload(); LoadProcs(); LoadNetworkAndStability(); LoadDisks(); }
+        public override void OnRefresh() { Reload(); LoadProcs(); LoadWireless(); LoadNetworkAndStability(); LoadDisks(); }
+
+        void LoadWireless()
+        {
+            if (wirelessBusy) return;
+            wirelessBusy = true;
+            btnWirelessRefresh.IsEnabled = false;
+            var hasHub = GitHubTools.FindPortableTool("batteryhub", "BatteryHub.exe") != null;
+            batteryHubLabel.Text = hasHub ? "Lancer BatteryHub" : "Installer BatteryHub (2,4 GHz / barre des tâches)";
+            Task.Factory.StartNew(() => WirelessBattery.ReadAll()).ContinueWith(t =>
+            {
+                wirelessBusy = false;
+                btnWirelessRefresh.IsEnabled = true;
+                if (t.IsFaulted) { wirelessStatus.Text = "Lecture impossible : " + t.Exception.GetBaseException().Message; return; }
+                wirelessList.ItemsSource = t.Result;
+                wirelessStatus.Text = t.Result.Count == 0
+                    ? "Aucun périphérique Bluetooth/XInput avec niveau de batterie détecté pour l'instant. Si votre souris/casque utilise un dongle USB 2,4 GHz, utilisez BatteryHub ci-dessus."
+                    : Fmt.N(t.Result.Count, "périphérique sans fil détecté") + " (mis à jour à " + DateTime.Now.ToString("HH:mm:ss") + ").";
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        async void LaunchBatteryHub()
+        {
+            var existing = GitHubTools.FindPortableTool("batteryhub", "BatteryHub.exe");
+            if (existing != null)
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(existing) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(existing) }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
+                return;
+            }
+            string exe = null;
+            var ok = await Shell.I.RunJob("Installation portable : Wireless Device Battery Monitor", true, job =>
+            {
+                exe = GitHubTools.EnsurePortableZip("krisgfx9/Wireless-Device-Battery-Monitor", "batteryhub", "BatteryHub.exe", "portable", job);
+                job.Summary = "BatteryHub prêt dans " + Path.GetDirectoryName(exe) + ".";
+            });
+            LoadWireless();
+            if (ok && exe != null)
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
+        }
 
         void LoadNetworkAndStability()
         {

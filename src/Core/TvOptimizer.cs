@@ -23,7 +23,7 @@ namespace OptiTech
 
     public sealed class TvInfo
     {
-        public string Brand = "", Model = "", Android = "", Serial = "";
+        public string Brand = "", Model = "", Android = "", Serial = "", Abi = "";
         public int Sdk;
         public long StorageFree = -1, StorageTotal = -1, RamTotal = -1, RamFree = -1;
         public string Name { get { return (Capital(Brand) + " " + Model).Trim(); } }
@@ -45,6 +45,7 @@ namespace OptiTech
         public string Label { get; set; }
         public string Note { get; set; }
         public string Group { get; set; }
+        public string Tier { get; set; }
         public bool Recommended { get; set; }
         public string Detail { get { return string.IsNullOrEmpty(Note) ? Package : Note + "  ·  " + Package; } }
         bool sel;
@@ -427,6 +428,23 @@ namespace OptiTech
             Shell(exe, serial, "am force-stop " + pkg, ct);
         }
 
+        /// <summary>Lit l'état du gel des applications en cache (Android 11+, inspiré de shield_optimizer).</summary>
+        public static string GetCachedAppFreezer(string exe, string serial, CancellationToken ct)
+        {
+            var v = GetGlobalSetting(exe, serial, "cached_apps_freezer", ct);
+            if (string.Equals(v, "enabled", StringComparison.OrdinalIgnoreCase)) return "enabled";
+            if (string.Equals(v, "disabled", StringComparison.OrdinalIgnoreCase)) return "disabled";
+            return "default";
+        }
+
+        /// <summary>Active ou rétablit le gel des applications en cache (réduit les réveils CPU en arrière-plan).</summary>
+        public static void SetCachedAppFreezer(string exe, string serial, string storeKey, string deviceLabel, bool enable, Job job)
+        {
+            var val = enable ? "enabled" : "default";
+            Shell(exe, serial, "settings put global cached_apps_freezer " + val, job.Token);
+            Store.AddHistory(storeKey, deviceLabel, enable ? "Gel des apps en cache activé" : "Gel des apps en cache rétabli (défaut)");
+        }
+
         /// <summary>Lit la sortie de « adb devices ».</summary>
         public static List<TvDevice> ParseDevices(string text)
         {
@@ -529,10 +547,11 @@ namespace OptiTech
         {
             return new List<TvItem>
             {
-                // Publicités et rangées sponsorisées
+                // Publicités et rangées sponsorisées (Google TV, CleanYourTV, Shield)
                 I("com.google.android.tvrecommendations", "Recommandations Google", GAds, true, "Rangées sponsorisées de l'accueil"),
                 I("com.google.android.leanbacklauncher.recommendations", "Recommandations de l'ancien accueil", GAds, true, "Android TV 8 et antérieur"),
                 I("com.google.android.partnersetup", "Partenaires Google TV", GAds, true, "Suggestions et préchargements partenaires"),
+                I("com.nvidia.shield.appselector", "Sélecteur d'apps NVIDIA Shield", GAds, true, "Suggestions commerciales Shield"),
                 I("com.xm.webcontent", "Contenus web Xiaomi", GAds, true, "Rangées promotionnelles PatchWall"),
                 I("com.xiaomi.floatingframe", "Bandeaux flottants Xiaomi", GAds, true, "Fenêtres promotionnelles"),
                 I("com.xiaomi.mitv.shop", "Boutique Xiaomi", GAds, true, "Vitrine commerciale intégrée"),
@@ -544,10 +563,12 @@ namespace OptiTech
                 I("com.tcl.appmarket2", "Boutique d'apps TCL", GAds, true, "Boutique redondante avec le Play Store"),
                 I("com.hisense.store.tv", "Boutique Hisense", GAds, true, "Vitrine promotionnelle"),
 
-                // Pistage et télémétrie
+                // Pistage et télémétrie (Google, NVIDIA Shield Optimizer, fabricants)
                 I("com.google.android.feedback", "Envoi d'avis à Google", GTrack, true, "Rapports et commentaires"),
                 I("com.google.android.tv.bugreportsender", "Envoi de rapports de bogue", GTrack, true, "Collecte de diagnostics"),
                 I("com.google.android.gms.location.history", "Historique de localisation Google", GTrack, true, ""),
+                I("com.google.android.syncadapters.calendar", "Synchro agenda Google", GTrack, true, "Tâche de fond inutile sur TV"),
+                I("com.google.android.syncadapters.contacts", "Synchro contacts Google", GTrack, true, "Tâche de fond inutile sur TV"),
                 I("com.miui.tv.analytics", "Statistiques Xiaomi", GTrack, true, "Mesure d'usage"),
                 I("com.xiaomi.statistic", "Télémétrie Xiaomi", GTrack, true, ""),
                 I("com.tcl.bi", "Statistiques TCL", GTrack, true, "Mesure d'usage"),
@@ -556,11 +577,24 @@ namespace OptiTech
                 I("com.nvidia.stats", "Statistiques NVIDIA Shield", GTrack, true, "Envoi de télémétrie Shield"),
                 I("com.nvidia.feedback", "Avis et diagnostics NVIDIA", GTrack, true, ""),
                 I("com.nvidia.diagtools", "Diagnostics NVIDIA", GTrack, true, "Télémétrie de fond"),
+                I("com.nvidia.shield.registration", "Enregistrement NVIDIA Shield", GTrack, true, "Collecte et inscription Shield"),
+                I("com.nvidia.shieldtech.hooks", "Télémétrie accessoires Shield", GTrack, false, "Utile uniquement avec la manette NVIDIA officielle"),
                 I("tv.samba.ssm", "Samba TV", GTrack, true, "Reconnaissance automatique de ce que vous regardez (ACR)"),
                 I("com.nielsen.", "Mesure d'audience Nielsen", GTrack, true, "Suivi d'audience"),
                 I("com.hisense.tv.analytics", "Télémétrie Hisense", GTrack, true, ""),
 
-                // Extras du fabricant
+                // Extras du fabricant (Shield Optimizer, CleanYourTV, Xiaomi, Sony, Philips, TCL)
+                I("com.google.android.onetimeinitializer", "Initialisation unique Google", GBrand, true, "Inutile après le premier démarrage"),
+                I("com.android.dreams.basic", "Écrans de veille basiques", GBrand, false, "Écrans de veille Android génériques"),
+                I("com.android.dreams.phototable", "Écran de veille albums photo", GBrand, false, ""),
+                I("com.google.android.marvin.talkback", "TalkBack (lecteur d'écran)", GBrand, false, "Accessibilité vocale — garder si utilisé"),
+                I("com.nvidia.shield.welcome", "Bienvenue NVIDIA Shield", GBrand, true, "Écran d'introduction Shield"),
+                I("com.nvidia.shield.ask", "Assistant d'aide NVIDIA Shield", GBrand, true, "FAQ et conseils Shield"),
+                I("com.nvidia.osc", "Service Shield OSC", GBrand, true, "Service annexe Shield"),
+                I("com.nvidia.benchmarkblocker", "Limiteur benchmarks NVIDIA", GBrand, false, "Profil spécifique NVIDIA Shield"),
+                I("com.nvidia.nvgamecast", "NVIDIA GameStream", GBrand, false, "Service arrêté par NVIDIA (préférez Sunshine/Moonlight)"),
+                I("com.nvidia.tegrazone3", "NVIDIA Games", GBrand, false, "Si vous n'utilisez pas GeForce NOW"),
+                I("com.nvidia.tegrazone.app", "Ancien NVIDIA Games", GBrand, false, "Si vous n'utilisez pas GeForce NOW"),
                 I("com.xiaomi.mitv.tvmanager", "Gestionnaire TV Xiaomi", GBrand, true, "Service d'arrière-plan"),
                 I("com.xiaomi.mitv.handbook", "Manuel Xiaomi", GBrand, true, ""),
                 I("com.xiaomi.mimusic2", "Mi Musique", GBrand, true, ""),
@@ -575,7 +609,6 @@ namespace OptiTech
                 I("com.tcl.partnercustomizer", "Personnalisation partenaires TCL", GBrand, false, "Applications suggérées à l'installation"),
                 I("com.tcl.browser", "Navigateur TCL", GBrand, false, ""),
                 I("com.tcl.tcast", "MagiConnect / T-Cast TCL", GBrand, false, "Doublon de Chromecast"),
-                I("com.nvidia.tegrazone3", "NVIDIA Games", GBrand, false, "Si vous n'utilisez pas GeForce NOW"),
 
                 // Assistant vocal : utile à certains, donc jamais coché d'office
                 I("com.google.android.katniss", "Assistant Google", GVoice, false, "Le bouton micro de la télécommande ne répondra plus"),
@@ -584,24 +617,32 @@ namespace OptiTech
                 // Applications imposées : à vous de dire lesquelles vous utilisez
                 I("com.google.android.play.games", "Google Play Jeux", GApps, true, ""),
                 I("com.google.android.videos", "Google Play Films", GApps, true, "Remplacé par Google TV"),
+                I("com.google.android.videos.tv", "Google Play Films TV", GApps, true, "Remplacé par Google TV"),
                 I("com.google.android.music", "Google Play Musique", GApps, true, "Service arrêté"),
+                I("com.google.android.calendar", "Google Agenda TV", GApps, true, "Inutile sur un téléviseur"),
                 I("com.google.android.youtube.tvmusic", "YouTube Music", GApps, false, ""),
                 I("com.google.android.youtube.tvkids", "YouTube Kids", GApps, false, ""),
                 I("com.netflix.ninja", "Netflix", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.amazon.amazonvideo.livingroom", "Prime Video", GApps, false, "Si vous ne l'utilisez pas"),
+                I("com.amazon.avod.thirdpartyclient", "Prime Video (OEM)", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.disney.disneyplus", "Disney+", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.spotify.tv.android", "Spotify", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.apple.atve.androidtv.appletv", "Apple TV", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.wbd.stream", "Max (HBO)", GApps, false, "Si vous ne l'utilisez pas"),
+                I("com.hbo.hbonow", "HBO (ancien)", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.cbs.ott", "Paramount+", GApps, false, "Si vous ne l'utilisez pas"),
+                I("com.peacocktv.peacockandroid", "Peacock TV", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.canal.android.canal", "CANAL+", GApps, false, "Si vous ne l'utilisez pas"),
                 I("tv.molotov.app", "Molotov TV", GApps, false, "Si vous ne l'utilisez pas"),
                 I("tv.twitch.android.app", "Twitch", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.zhiliaoapp.musically.tv", "TikTok TV", GApps, true, "Réseau social préinstallé"),
                 I("com.facebook.katana", "Facebook", GApps, true, ""),
                 I("tv.pluto.android", "Pluto TV", GApps, false, "Si vous ne l'utilisez pas"),
+                I("com.tubitv", "Tubi TV", GApps, false, "Streaming financé par la pub"),
                 I("com.rakuten.tv.android", "Rakuten TV", GApps, false, "Si vous ne l'utilisez pas"),
                 I("com.redbull.rbtv", "Red Bull TV", GApps, false, "Si vous ne l'utilisez pas"),
+                I("com.plexapp.android", "Plex", GApps, false, "Si vous préférez Jellyfin ou Kodi"),
+                I("com.espn.score_center", "ESPN", GApps, false, "Si vous ne l'utilisez pas"),
             };
         }
 
@@ -681,7 +722,7 @@ namespace OptiTech
         {
             var p = ParseGetprop(Adb.Shell(adb, serial, "getprop", ct));
             Func<string, string> g = k => { string v; return p.TryGetValue(k, out v) ? v : ""; };
-            var info = new TvInfo { Brand = g("ro.product.brand"), Model = g("ro.product.model"), Android = g("ro.build.version.release"), Serial = g("ro.serialno") };
+            var info = new TvInfo { Brand = g("ro.product.brand"), Model = g("ro.product.model"), Android = g("ro.build.version.release"), Serial = g("ro.serialno"), Abi = g("ro.product.cpu.abi") };
             int sdk; int.TryParse(g("ro.build.version.sdk"), out sdk); info.Sdk = sdk;
             ParseDf(Adb.Shell(adb, serial, "df -k /data", ct), out info.StorageTotal, out info.StorageFree);
             var mem = Adb.Shell(adb, serial, "cat /proc/meminfo", ct);

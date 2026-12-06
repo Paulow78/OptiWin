@@ -16,9 +16,9 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("OptiTech")]
 [assembly: AssemblyProduct("OptiTech")]
 [assembly: AssemblyDescription("Optimisation de Windows et création de clés bootables")]
-[assembly: AssemblyVersion("26.11.5.0")]
-[assembly: AssemblyFileVersion("26.11.5.0")]
-[assembly: AssemblyInformationalVersion("26.11.5")]
+[assembly: AssemblyVersion("26.12.1.0")]
+[assembly: AssemblyFileVersion("26.12.1.0")]
+[assembly: AssemblyInformationalVersion("26.12.1")]
 
 namespace OptiTech
 {
@@ -150,12 +150,18 @@ namespace OptiTech
                 sh.OpenPalette(); await Task.Delay(400); Save(sh, dir, "1b-palette"); sh.HideDemo();
                 sh.Go("optimize"); await Task.Delay(2000); Save(sh, dir, "2-optimiser");
                 sh.ShowProfile(Prof.OldPc); await Task.Delay(500); Save(sh, dir, "2b-plan"); sh.HideDemo();
+                var perso = sh.PageOf<PersonalizePage>("personalize"); await Task.Delay(600); Save(sh, dir, "2c-personnalisation");
+                perso.ShowTab(1); await Task.Delay(400); Save(sh, dir, "2d-modules");
+                perso.ShowTab(2); await Task.Delay(400); Save(sh, dir, "2e-assistant");
+                perso.ShowTab(0);
                 var clean = sh.PageOf<CleanPage>("clean"); await Task.Delay(9000); Save(sh, dir, "3-nettoyer");
                 clean.ShowTab(2); await Task.Delay(400); Save(sh, dir, "3b-auto");
                 clean.ShowTab(3); await Task.Delay(400); Save(sh, dir, "3c-doublons");
                 clean.ShowTab(0);
                 sh.Go("startup"); await Task.Delay(2000); Save(sh, dir, "4-demarrage");
-                sh.Go("apps"); await Task.Delay(5000); Save(sh, dir, "5-applications");
+                var apps = sh.PageOf<AppsPage>("apps"); await Task.Delay(5000); Save(sh, dir, "5-applications");
+                apps.ShowTab(3); await Task.Delay(400); Save(sh, dir, "5e-apps-search");
+                apps.ShowTab(0);
                 sh.Go("tv"); await Task.Delay(600); Save(sh, dir, "5c-televiseur");
                 sh.Go("phone"); await Task.Delay(600); Save(sh, dir, "5d-telephone");
                 var usb = sh.PageOf<UsbPage>("usb"); await Task.Delay(3000); Save(sh, dir, "6-usb");
@@ -164,6 +170,7 @@ namespace OptiTech
                 usb.DemoSetTab(3); await Task.Delay(300); Save(sh, dir, "6g-multiboot");
                 usb.DemoSetTab(4); await Task.Delay(300); Save(sh, dir, "6d-telecharger");
                 usb.DemoSetTab(5); await Task.Delay(300); Save(sh, dir, "6e-verifier");
+                usb.DemoSetTab(6); await Task.Delay(300); Save(sh, dir, "6i-linux-hop");
                 usb.DemoSetTab(0);
                 sh.Go("reinstall"); await Task.Delay(500); Save(sh, dir, "5b-reinstaller");
                 sh.Go("diagnostic"); await Task.Delay(5000); Save(sh, dir, "6h-diagnostic");

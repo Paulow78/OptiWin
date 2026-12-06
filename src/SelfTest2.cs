@@ -570,7 +570,7 @@ namespace OptiTech
                 Is(Shell.VersionText(new Version(26, 11, 1, 0)) == "26.11.1", "26.11.1");
                 Is(Shell.VersionText(new Version(26, 3, 0, 0)) == "26.3", "26.3");
                 var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-                Is(v.Major == 26 && v.Minor == 11 && v.Build == 5, "version compilée : " + v);
+                Is(v.Major == 26 && v.Minor == 12 && v.Build == 1, "version compilée : " + v);
             });
             T("accord du pluriel", () =>
             {
@@ -1062,6 +1062,83 @@ namespace OptiTech
                 File.WriteAllText(fakeAdb, "");
                 try { Is(string.Equals(Adb.Find(), fakeAdb, StringComparison.OrdinalIgnoreCase), "détection locale"); }
                 finally { try { File.Delete(fakeAdb); Directory.Delete(ptDir, true); } catch { } }
+            });
+        }
+
+        /// <summary>Version 26.12.1 : glassmorphisme adaptatif, batteries sans fil, personnalisation, outils GitHub, UAD-NG, Shield TV, Hop.</summary>
+        static void Modern26121(string tmp)
+        {
+            Line("Version 26.12.1");
+            T("glassmorphisme adaptatif : extraction de palette 4 quadrants et HSV", () =>
+            {
+                // Image 4x4 BGRA32 teintée bleu-cyan vif
+                var px = new byte[4 * 4 * 4];
+                for (int i = 0; i < px.Length; i += 4) { px[i] = 240; px[i + 1] = 175; px[i + 2] = 35; px[i + 3] = 255; }
+                var darkPal = WallpaperTheme.ExtractPalette(px, 4, 4, true);
+                var lightPal = WallpaperTheme.ExtractPalette(px, 4, 4, false);
+                Is(darkPal.Accent.B > darkPal.Accent.R, "accent bleu-cyan sombre");
+                Is(lightPal.Accent.B > lightPal.Accent.R, "accent bleu-cyan clair");
+                double h, s, v;
+                WallpaperTheme.RgbToHsv(darkPal.Accent, out h, out s, out v);
+                var back = WallpaperTheme.HsvToRgb(h, s, v);
+                Is(Math.Abs(back.R - darkPal.Accent.R) <= 2 && Math.Abs(back.G - darkPal.Accent.G) <= 2 && Math.Abs(back.B - darkPal.Accent.B) <= 2, "HSV aller-retour");
+                foreach (var mode in new[] { "nebula", "emerald", "sapphire", "amethyst" })
+                    Is(WallpaperTheme.PresetPalette(mode, true).SourceLabel.Length > 0, "préréglage " + mode);
+            });
+            T("batteries sans fil : détection et classification", () =>
+            {
+                Is(WirelessBattery.LevelForPercent(90) == "ok" && WirelessBattery.LevelForPercent(22) == "warn" && WirelessBattery.LevelForPercent(10) == "bad", "niveaux");
+                Is(WirelessBattery.XInputLevelToPercent(0) == 5 && WirelessBattery.XInputLevelToPercent(3) == 100, "XInput");
+                Is(WirelessBattery.GuessKind("MX Master 3S") == "Souris" && WirelessBattery.GuessKind("WH-1000XM5") == "Audio" && WirelessBattery.GuessKind("Xbox Wireless Controller") == "Manette", "catégories");
+                Is(WirelessBattery.CleanDeviceName("AirPods Pro Hands-Free AG Audio") == "AirPods Pro", "nettoyage nom");
+                var live = WirelessBattery.ReadAll();
+                Is(live != null && live.All(d => d.Percent >= 0 && d.Percent <= 100), "lecture native sans erreur");
+            });
+            T("outils GitHub : parsing JSON et choix d'APK selon ABI", () =>
+            {
+                const string sample = "{\"tag_name\":\"v2.4.1\",\"assets\":["
+                    + "{\"name\":\"app-debug.apk\",\"size\":100,\"browser_download_url\":\"https://github.com/x/y/releases/download/v2.4.1/app-debug.apk\"},"
+                    + "{\"name\":\"app-arm64-v8a-fdroid.apk\",\"size\":100,\"browser_download_url\":\"https://github.com/x/y/releases/download/v2.4.1/app-arm64-v8a-fdroid.apk\"},"
+                    + "{\"name\":\"app-armeabi-v7a-release.apk\",\"size\":200,\"browser_download_url\":\"https://github.com/x/y/releases/download/v2.4.1/app-armeabi-v7a-release.apk\"},"
+                    + "{\"name\":\"app-arm64-v8a-release.apk\",\"size\":300,\"browser_download_url\":\"https://github.com/x/y/releases/download/v2.4.1/app-arm64-v8a-release.apk\"}]}";
+                var rel = GitHubTools.ParseReleaseJson(sample);
+                Is(rel.Tag == "v2.4.1" && rel.Assets.Count == 4, "parse release");
+                var arm64 = GitHubTools.PickApkAsset(rel.Assets, "arm64-v8a", "-release.apk");
+                var arm32 = GitHubTools.PickApkAsset(rel.Assets, "armeabi-v7a", "-release.apk");
+                Is(arm64 != null && arm64.Name == "app-arm64-v8a-release.apk", "arm64");
+                Is(arm32 != null && arm32.Name == "app-armeabi-v7a-release.apk", "arm32");
+                Is(GitHubTools.PhoneFossApps().Count >= 5 && GitHubTools.TvFossApps().Count >= 3, "catalogues FOSS");
+            });
+            T("recherche winget (UniGetUI) et packs rapides", () =>
+            {
+                const string sample =
+                    "Nom                           ID                             Version   Correspondance\r\n" +
+                    "-------------------------------------------------------------------------------------\r\n" +
+                    "Microsoft PowerToys           Microsoft.PowerToys            0.89.0    Tag: tools\r\n" +
+                    "TranslucentTB                 CharlesMilette.TranslucentTB   2026.4\r\n" +
+                    "Invalide                      pas;un;id                      1.0\r\n";
+                var hits = AppsCatalog.ParseWingetSearch(sample);
+                Is(hits.Count == 2 && hits[0].Id == "Microsoft.PowerToys" && hits[1].Id == "CharlesMilette.TranslucentTB", "hits : " + hits.Count);
+                Is(AppsCatalog.QuickPackIds("essentials").Length >= 4 && AppsCatalog.QuickPackIds("personalize").Length >= 4, "packs rapides");
+            });
+            T("nouveaux réglages 26.12.1 (Win11Debloat, WinUtil, Productivité)", () =>
+            {
+                foreach (var id in new[] { "priv.spotlight", "priv.edge_ai", "ui.searchhide", "ui.start_morepins", "ui.nocombine", "ui.nobadges", "ui.accent_titlebar", "ui.alttab_windows", "ui.clipboard_history", "ui.fast_keyboard", "ui.snap_clean", "ui.fullpath_title", "ui.expand_folder", "ui.hide_home", "net.defer_features" })
+                    Is(TweakCatalog.ById(id) != null, "absent : " + id);
+                Is(TweakCatalog.All.Count >= 72, "total réglages : " + TweakCatalog.All.Count);
+            });
+            T("catalogues Android TV (Shield) et Smartphone (UAD-NG) étendus et sûrs", () =>
+            {
+                var tvCat = TvOptimizer.Catalog();
+                Is(tvCat.Count >= 75, "TV : " + tvCat.Count);
+                Is(tvCat.GroupBy(i => i.Package, StringComparer.OrdinalIgnoreCase).All(g => g.Count() == 1), "doublon TV");
+                Is(tvCat.All(i => !TvOptimizer.IsProtected(i.Package)), "protégé TV");
+
+                var phCat = PhoneOptimizer.Catalog();
+                Is(phCat.Count >= 125, "Phone : " + phCat.Count);
+                Is(phCat.GroupBy(i => i.Package, StringComparer.OrdinalIgnoreCase).All(g => g.Count() == 1), "doublon Phone");
+                Is(phCat.All(i => !PhoneOptimizer.IsProtected(i.Package)), "protégé Phone");
+                Is(phCat.All(i => i.Tier == PhoneOptimizer.TierRec || i.Tier == PhoneOptimizer.TierOpt || i.Tier == PhoneOptimizer.TierAdv), "tiers UAD-NG");
             });
         }
 
