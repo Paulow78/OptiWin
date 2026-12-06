@@ -10,7 +10,7 @@
       <RadioButton x:Name="TabMulti" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Multiboot"/>
       <RadioButton x:Name="TabDownload" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Télécharger"/>
       <RadioButton x:Name="TabHash" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Vérifier"/>
-      <RadioButton x:Name="TabHop" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Linux sans clé USB"/>
+      <RadioButton x:Name="TabHop" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Linux (Hop)"/>
     </WrapPanel>
   </StackPanel>
 
