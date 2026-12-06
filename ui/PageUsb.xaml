@@ -3,14 +3,15 @@
   <StackPanel DockPanel.Dock="Top" Margin="32,22,32,0">
     <TextBlock Text="USB et ISO" Style="{StaticResource TxtTitle}"/>
     <TextBlock Style="{StaticResource TxtMuted}" FontSize="14" Margin="0,4,0,14" Text="Créez une clé d'installation, une image ISO ou une version allégée de Windows."/>
-    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+    <WrapPanel Margin="0,0,0,14">
       <RadioButton x:Name="TabFlash" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Clé bootable" IsChecked="True"/>
       <RadioButton x:Name="TabIso" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Créer une ISO"/>
       <RadioButton x:Name="TabCustom" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="ISO personnalisée"/>
       <RadioButton x:Name="TabMulti" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Multiboot"/>
       <RadioButton x:Name="TabDownload" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Télécharger"/>
       <RadioButton x:Name="TabHash" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Vérifier"/>
-    </StackPanel>
+      <RadioButton x:Name="TabHop" Style="{StaticResource Pill}" GroupName="UsbTabs" Content="Linux sans clé USB"/>
+    </WrapPanel>
   </StackPanel>
 
   <Grid>
@@ -320,6 +321,81 @@
           <TextBlock x:Name="HashResult" Style="{StaticResource TxtBody}" FontFamily="{StaticResource FontMono}" Margin="0,14,0,0"/>
         </StackPanel>
       </Border>
+    </ScrollViewer>
+
+    <!-- ═══════ Linux sans clé USB (Hop — Arjun-Ingole/hop) ═══════ -->
+    <ScrollViewer x:Name="PanelHop" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+      <StackPanel Margin="32,0,32,32">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+              <Button x:Name="BtnHopGitHub" Style="{StaticResource BtnGhost}" Content="GitHub Hop" Padding="11,7" Margin="0,0,8,0"/>
+              <Button x:Name="BtnHopLaunch" Style="{StaticResource BtnPrimary}" Padding="18,9">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoTerminal}"/>
+                  <TextBlock x:Name="HopBtnText" Text="Télécharger &amp; lancer Hop" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <WrapPanel>
+                <TextBlock Text="Installer Linux en dual-boot sans clé USB (Hop)" Style="{StaticResource TxtH2}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                <Border Style="{StaticResource ChipBase}" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                  <TextBlock Text="Arjun-Ingole/hop" Style="{StaticResource ChipText}" Foreground="{DynamicResource Accent}"/>
+                </Border>
+              </WrapPanel>
+              <TextBlock Style="{StaticResource TxtSmall}" Margin="0,4,0,0" Text="Hop prépare directement une partition de démarrage Linux depuis Windows : démarrez Ubuntu, Fedora, Mint, Arch ou Debian sans clé USB."/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="14"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Compatibilité de ce PC" Style="{StaticResource TxtH2}" Margin="0,0,0,12"/>
+              <ItemsControl x:Name="HopChecks">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,0,0,10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <Ellipse Style="{StaticResource LevelDot}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource TxtBody}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource TxtSmall}"/>
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="HopStatus" Style="{StaticResource TxtSmall}" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="2" Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Préparer l'installation en 3 étapes" Style="{StaticResource TxtH2}" Margin="0,0,0,10"/>
+              <TextBlock Style="{StaticResource TxtSmall}" Margin="0,0,0,8" Text="1. Libérez 30 à 60 Go d'espace non alloué sur votre disque dans la Gestion des disques Windows (clic droit sur C: → Réduire le volume)."/>
+              <TextBlock Style="{StaticResource TxtSmall}" Margin="0,0,0,8" Text="2. Téléchargez une image ISO Linux officielle (Ubuntu, Linux Mint, Fedora…) depuis l'onglet Télécharger ci-dessus."/>
+              <TextBlock Style="{StaticResource TxtSmall}" Margin="0,0,0,14" Text="3. Lancez Hop : il crée automatiquement la partition d'amorçage UEFI temporaire pour démarrer l'installateur Linux au prochain redémarrage, sans toucher à vos données Windows."/>
+              <Button x:Name="BtnHopDiskMgmt" HorizontalAlignment="Left" Padding="14,7">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoDrive}"/>
+                  <TextBlock Text="Ouvrir la Gestion des disques" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
     </ScrollViewer>
   </Grid>
 </DockPanel>

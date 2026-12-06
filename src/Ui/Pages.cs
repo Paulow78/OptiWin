@@ -121,7 +121,8 @@ namespace OptiTech
                 var missing = plan.Count(t => !t.IsApplied);
                 var health = Health.Compute(s, clean, startup, missing, go);
                 var last = Cleaner.LastCleanup();
-                return new { s, prof, health, startup, last };
+                var wireless = WirelessBattery.ReadAll();
+                return new { s, prof, health, startup, last, wireless };
             }).ContinueWith(t =>
             {
                 if (t.IsFaulted) { Logger.Error("Analyse", t.Exception); verdict.Text = "Analyse incomplète"; verdictSub.Text = t.Exception.GetBaseException().Message; return; }
@@ -149,6 +150,13 @@ namespace OptiTech
                 int batPct; bool ac, chg;
                 if (SysInfo.ReadBattery(out batPct, out ac, out chg))
                     f.Add(new KeyValuePair<string, string>("Batterie", batPct + " % (" + (chg ? "en charge" : ac ? "sur secteur" : "sur batterie") + ")"));
+                if (r.wireless != null && r.wireless.Count > 0)
+                {
+                    var low = r.wireless[0];
+                    f.Add(new KeyValuePair<string, string>("Périphériques sans fil",
+                        r.wireless.Count == 1 ? low.Name + " (" + low.PercentText + ")"
+                        : Fmt.N(r.wireless.Count, "appareil") + " · plus bas : " + low.Name + " (" + low.PercentText + ")"));
+                }
                 if (r.s.InstalledOn.HasValue) f.Add(new KeyValuePair<string, string>("Windows installé le", Fmt.Date(r.s.InstalledOn.Value)));
                 if (r.last != null) f.Add(new KeyValuePair<string, string>("Dernier nettoyage", Fmt.When(r.last.When) + " — " + r.last.Action));
                 facts.ItemsSource = f;
@@ -781,42 +789,69 @@ namespace OptiTech
     // ─────────────────────────── Applications ───────────────────────────
     public sealed class AppsPage : Page
     {
-        readonly ItemsControl removeList, installGroups, upgradeList;
-        readonly TextBlock removeInfo, installInfo, installNote, upgradeInfo, upgradeNote, upgradeEmpty;
-        readonly Button btnRemove, btnInstall, btnInstallNone, btnUpgradeScan, btnUpgradeRun;
-        readonly TextBox installSearch;
-        readonly Grid panelRemove, panelInstall, panelUpgrade;
-        readonly RadioButton tabRemove, tabInstall, tabUpgrade;
+        readonly ItemsControl removeList, installGroups, upgradeList, searchList;
+        readonly TextBlock removeInfo, installInfo, installNote, upgradeInfo, upgradeNote, upgradeEmpty, searchInfo, searchEmpty;
+        readonly Button btnRemove, btnInstall, btnInstallNone, btnUpgradeScan, btnUpgradeRun, btnWingetSearch;
+        readonly TextBox installSearch, wingetSearchBox;
+        readonly Grid panelRemove, panelInstall, panelUpgrade, panelSearch;
+        readonly RadioButton tabRemove, tabInstall, tabUpgrade, tabSearch;
         List<BloatApp> bloat = new List<BloatApp>();
         List<UpgradeApp> upgrades = new List<UpgradeApp>();
         readonly List<SoftApp> soft = AppsCatalog.Software();
-        bool loaded, wingetChecked, wingetOk, upgradeBusy, upgradeScanned;
+        bool loaded, wingetChecked, wingetOk, upgradeBusy, upgradeScanned, searchBusy;
 
         public AppsPage()
         {
             View = (FrameworkElement)Ui.Load("PageApps.xaml");
-            removeList = F<ItemsControl>("RemoveList"); installGroups = F<ItemsControl>("InstallGroups"); upgradeList = F<ItemsControl>("UpgradeList");
+            removeList = F<ItemsControl>("RemoveList"); installGroups = F<ItemsControl>("InstallGroups");
+            upgradeList = F<ItemsControl>("UpgradeList"); searchList = F<ItemsControl>("WingetSearchList");
             removeInfo = F<TextBlock>("RemoveInfo"); installInfo = F<TextBlock>("InstallInfo"); installNote = F<TextBlock>("InstallNote");
             upgradeInfo = F<TextBlock>("UpgradeInfo"); upgradeNote = F<TextBlock>("UpgradeNote"); upgradeEmpty = F<TextBlock>("UpgradeEmpty");
+            searchInfo = F<TextBlock>("WingetSearchInfo"); searchEmpty = F<TextBlock>("WingetSearchEmpty");
             btnRemove = F<Button>("BtnRemove"); btnInstall = F<Button>("BtnInstall"); btnInstallNone = F<Button>("BtnInstallNone");
-            btnUpgradeScan = F<Button>("BtnUpgradeScan"); btnUpgradeRun = F<Button>("BtnUpgradeRun");
-            installSearch = F<TextBox>("InstallSearch");
-            panelRemove = F<Grid>("PanelRemove"); panelInstall = F<Grid>("PanelInstall"); panelUpgrade = F<Grid>("PanelUpgrade");
-            tabRemove = F<RadioButton>("TabRemove"); tabInstall = F<RadioButton>("TabInstall"); tabUpgrade = F<RadioButton>("TabUpgrade");
+            btnUpgradeScan = F<Button>("BtnUpgradeScan"); btnUpgradeRun = F<Button>("BtnUpgradeRun"); btnWingetSearch = F<Button>("BtnWingetSearch");
+            installSearch = F<TextBox>("InstallSearch"); wingetSearchBox = F<TextBox>("WingetSearchBox");
+            panelRemove = F<Grid>("PanelRemove"); panelInstall = F<Grid>("PanelInstall");
+            panelUpgrade = F<Grid>("PanelUpgrade"); panelSearch = F<Grid>("PanelSearch");
+            tabRemove = F<RadioButton>("TabRemove"); tabInstall = F<RadioButton>("TabInstall");
+            tabUpgrade = F<RadioButton>("TabUpgrade"); tabSearch = F<RadioButton>("TabSearch");
 
             tabRemove.Checked += delegate { ShowTab(0); };
             tabInstall.Checked += delegate { ShowTab(1); };
             tabUpgrade.Checked += delegate { ShowTab(2); };
+            tabSearch.Checked += delegate { ShowTab(3); };
             FilterInstall();
             Ui.Debounce(installSearch, 120, FilterInstall);
             foreach (var s in soft) s.PropertyChanged += delegate { UpdateInstall(); };
             btnRemove.Click += delegate { Remove(); };
             btnInstall.Click += delegate { Install(); };
             btnInstallNone.Click += delegate { foreach (var s in soft) s.Selected = false; };
+            F<Button>("BtnPackEss").Click += delegate { SelectQuickPack("essentials"); };
+            F<Button>("BtnPackProd").Click += delegate { SelectQuickPack("productivity"); };
+            F<Button>("BtnPackPerso").Click += delegate { SelectQuickPack("personalize"); };
+            F<Button>("BtnPackDev").Click += delegate { SelectQuickPack("dev"); };
+
             F<Button>("BtnUpgradeAll").Click += delegate { foreach (var u in upgrades) u.Selected = true; };
             F<Button>("BtnUpgradeNone").Click += delegate { foreach (var u in upgrades) u.Selected = false; };
             btnUpgradeScan.Click += delegate { ScanUpgrades(); };
             btnUpgradeRun.Click += delegate { RunUpgrades(); };
+
+            btnWingetSearch.Click += delegate { SearchWingetLive(); };
+            wingetSearchBox.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter) { SearchWingetLive(); e.Handled = true; }
+            };
+            F<Button>("BtnLaunchUniGet").Click += delegate { LaunchUniGetUi(); };
+        }
+
+        public void SelectQuickPack(string pack)
+        {
+            ShowTab(1);
+            installSearch.Text = "";
+            var ids = new HashSet<string>(AppsCatalog.QuickPackIds(pack), StringComparer.OrdinalIgnoreCase);
+            foreach (var s in soft) s.Selected = ids.Contains(s.Id);
+            UpdateInstall();
+            Shell.I.Toast(Fmt.N(ids.Count, "logiciel présélectionné") + " dans le pack.");
         }
 
         public void ShowTab(int idx)
@@ -824,23 +859,26 @@ namespace OptiTech
             panelRemove.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
             panelInstall.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
             panelUpgrade.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+            panelSearch.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
             if (idx == 0 && tabRemove.IsChecked != true) tabRemove.IsChecked = true;
             else if (idx == 1 && tabInstall.IsChecked != true) tabInstall.IsChecked = true;
             else if (idx == 2 && tabUpgrade.IsChecked != true) tabUpgrade.IsChecked = true;
-            if (idx == 1 || idx == 2) CheckWinget(idx == 2);
+            else if (idx == 3 && tabSearch.IsChecked != true) tabSearch.IsChecked = true;
+            if (idx == 1 || idx == 2 || idx == 3) CheckWinget(idx == 2);
         }
 
         public override void OnShow() { if (!loaded) LoadBloat(); }
         public override void OnRefresh()
         {
             if (panelUpgrade.IsVisible) ScanUpgrades();
+            else if (panelSearch.IsVisible) SearchWingetLive();
             else LoadBloat();
         }
         public override bool OnFind()
         {
-            if (!panelInstall.IsVisible) return false;
-            installSearch.Focus(); installSearch.SelectAll();
-            return true;
+            if (panelInstall.IsVisible) { installSearch.Focus(); installSearch.SelectAll(); return true; }
+            if (panelSearch.IsVisible) { wingetSearchBox.Focus(); wingetSearchBox.SelectAll(); return true; }
+            return false;
         }
 
         void FilterInstall()
@@ -909,6 +947,7 @@ namespace OptiTech
                     installNote.Text = "Installez ou mettez à jour « Programme d'installation d'application » depuis le Microsoft Store, puis relancez OptiTech.";
                     upgradeInfo.Text = "winget n'est pas disponible sur ce PC";
                     upgradeNote.Text = installNote.Text;
+                    searchInfo.Text = "winget n'est pas disponible sur ce PC : vous pouvez utiliser UniGetUI complet à droite.";
                 }
                 else if (autoScanUpgrades && !upgradeScanned && !upgradeBusy) ScanUpgrades();
                 UpdateInstall();
@@ -1000,6 +1039,70 @@ namespace OptiTech
                 job.Summary = failed.Count == 0 ? "Logiciels mis à jour." : "Échec pour : " + string.Join(", ", failed) + ".";
             }, delegate { ScanUpgrades(); });
         }
+
+        void SearchWingetLive()
+        {
+            var q = (wingetSearchBox.Text ?? "").Trim();
+            if (q.Length < 2) { Shell.I.Toast("Saisissez au moins 2 caractères à rechercher.", "warn"); return; }
+            if (wingetChecked && !wingetOk) { Shell.I.Toast("winget n'est pas disponible sur ce PC.", "warn"); return; }
+            if (searchBusy) return;
+            searchBusy = true;
+            btnWingetSearch.IsEnabled = false;
+            searchInfo.Text = "Recherche de « " + q + " » dans le catalogue officiel winget…";
+            searchEmpty.Visibility = Visibility.Collapsed;
+            Task.Factory.StartNew(() => AppsCatalog.SearchWinget(q, CancellationToken.None)).ContinueWith(t =>
+            {
+                searchBusy = false;
+                btnWingetSearch.IsEnabled = true;
+                if (t.IsFaulted)
+                {
+                    searchInfo.Text = "Recherche impossible : " + t.Exception.GetBaseException().Message;
+                    return;
+                }
+                var hits = t.Result;
+                foreach (var h in hits)
+                {
+                    var item = h;
+                    item.InstallCmd = new RelayCommand(() => InstallWingetHit(item));
+                }
+                searchList.ItemsSource = hits;
+                searchInfo.Text = hits.Count == 0 ? "Aucun paquet trouvé pour « " + q + " »." : Fmt.N(hits.Count, "résultat") + " dans winget pour « " + q + " ».";
+                searchEmpty.Text = "Aucun paquet ne correspond à « " + q + " ».";
+                searchEmpty.Visibility = hits.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        async void InstallWingetHit(WingetSearchHit hit)
+        {
+            await Shell.I.RunJob("Installation : " + hit.Name, true, job =>
+            {
+                var code = AppsCatalog.InstallById(hit.Id, hit.Name, job);
+                job.Progress(100);
+                if (code != 0 && code != -1978335189) throw new InvalidOperationException("winget a renvoyé le code " + code + ".");
+                Store.AddHistory("soft:" + hit.Id, "Logiciel : " + hit.Name, "Installé via winget");
+                job.Summary = hit.Name + " installé avec succès.";
+            });
+        }
+
+        async void LaunchUniGetUi()
+        {
+            var existing = GitHubTools.FindPortableTool("unigetui", "UniGetUI.exe");
+            if (existing != null)
+            {
+                try { Process.Start(new ProcessStartInfo(existing) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(existing) }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
+                return;
+            }
+            string exe = null;
+            var ok = await Shell.I.RunJob("Installation portable : UniGetUI", true, job =>
+            {
+                exe = GitHubTools.EnsurePortableZip("Devolutions/UniGetUI", "unigetui", "UniGetUI.exe", "x64;!arm64", job);
+                job.Summary = "UniGetUI portable prêt.";
+            });
+            if (ok && exe != null)
+                try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
+        }
     }
 
     // ─────────────────────────── USB et ISO ───────────────────────────
@@ -1019,6 +1122,7 @@ namespace OptiTech
         readonly RadioButton modeMbr, modeGpt, modeRaw;
         readonly Border winOptions;
         readonly FrameworkElement[] panels;
+        readonly RadioButton[] tabRadios;
         readonly MultibootPanel multi;
         readonly WinDownloadPanel download;
         IsoInfo image;
@@ -1036,12 +1140,14 @@ namespace OptiTech
             modeMbr = F<RadioButton>("ModeMbr"); modeGpt = F<RadioButton>("ModeGpt"); modeRaw = F<RadioButton>("ModeRaw");
             winOptions = F<Border>("WinOptions");
 
-            panels = new FrameworkElement[] { F<FrameworkElement>("PanelFlash"), F<FrameworkElement>("PanelIso"), F<FrameworkElement>("PanelCustom"), F<FrameworkElement>("PanelMulti"), F<FrameworkElement>("PanelDownload"), F<FrameworkElement>("PanelHash") };
-            var tabs = new[] { "TabFlash", "TabIso", "TabCustom", "TabMulti", "TabDownload", "TabHash" };
-            for (int i = 0; i < tabs.Length; i++)
+            panels = new FrameworkElement[] { F<FrameworkElement>("PanelFlash"), F<FrameworkElement>("PanelIso"), F<FrameworkElement>("PanelCustom"), F<FrameworkElement>("PanelMulti"), F<FrameworkElement>("PanelDownload"), F<FrameworkElement>("PanelHash"), F<FrameworkElement>("PanelHop") };
+            var tabNames = new[] { "TabFlash", "TabIso", "TabCustom", "TabMulti", "TabDownload", "TabHash", "TabHop" };
+            tabRadios = new RadioButton[tabNames.Length];
+            for (int i = 0; i < tabNames.Length; i++)
             {
                 var idx = i;
-                F<RadioButton>(tabs[i]).Checked += delegate { ShowTab(idx); };
+                tabRadios[i] = F<RadioButton>(tabNames[i]);
+                tabRadios[i].Checked += delegate { ShowTab(idx); };
             }
 
             // Clé bootable
@@ -1093,6 +1199,18 @@ namespace OptiTech
             F<Button>("BtnHashFile").Click += delegate { var p = Dialogs.PickOpen("Fichier à vérifier", "Tous les fichiers (*.*)|*.*"); if (p != null) hashFile.Text = p; };
             F<Button>("BtnHashGo").Click += delegate { HashNow(); };
 
+            // Linux sans clé USB (Hop — Arjun-Ingole/hop)
+            F<Button>("BtnHopDiskMgmt").Click += delegate
+            {
+                try { Process.Start(new ProcessStartInfo("diskmgmt.msc") { UseShellExecute = true }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
+            };
+            F<Button>("BtnHopGitHub").Click += delegate
+            {
+                try { Process.Start("https://github.com/Arjun-Ingole/hop"); } catch { }
+            };
+            F<Button>("BtnHopLaunch").Click += delegate { LaunchHop(); };
+
             multi = new MultibootPanel(View);
             download = new WinDownloadPanel(View, iso =>
             {
@@ -1105,16 +1223,58 @@ namespace OptiTech
         public override void OnShow()
         {
             if (!loaded) { loaded = true; LoadDisks(); multi.Refresh(); }
+            RefreshHopPanel();
             F<Button>("BtnFlash").IsEnabled = Os.IsAdmin;
             F<Button>("BtnCustGo").IsEnabled = Os.IsAdmin;
             F<Button>("BtnCustRead").IsEnabled = Os.IsAdmin;
             if (!Os.IsAdmin) diskInfo.Text = "Écrire sur une clé demande le mode administrateur (bouton en bas à gauche).";
         }
-        public override void OnRefresh() { LoadDisks(); multi.Refresh(); }
+        public override void OnRefresh() { LoadDisks(); multi.Refresh(); RefreshHopPanel(); }
 
-        void ShowTab(int idx)
+        public void ShowTab(int idx)
         {
             for (int i = 0; i < panels.Length; i++) panels[i].Visibility = i == idx ? Visibility.Visible : Visibility.Collapsed;
+            if (idx >= 0 && idx < tabRadios.Length && tabRadios[idx].IsChecked != true) tabRadios[idx].IsChecked = true;
+            if (idx == 6) RefreshHopPanel();
+        }
+
+        void RefreshHopPanel()
+        {
+            var s = SysInfo.Current;
+            long freeBytes = 0;
+            try { freeBytes = SysInfo.SystemDrive.AvailableFreeSpace; } catch { }
+            var checks = new List<Insight>
+            {
+                new Insight { Level = s.IsUefi ? "ok" : "bad", Title = s.IsUefi ? "Mode UEFI détecté" : "BIOS hérité (Legacy)", Detail = s.IsUefi ? "Compatible avec la partition d'amorçage UEFI créée par Hop." : "Hop nécessite un système démarré en UEFI." },
+                new Insight { Level = s.SecureBoot ? "warn" : "ok", Title = s.SecureBoot ? "Secure Boot actif" : "Secure Boot inactif", Detail = s.SecureBoot ? "Certaines distributions Linux demandent de désactiver Secure Boot dans le BIOS/UEFI." : "Aucune restriction Secure Boot pour le démarrage Linux." },
+                new Insight { Level = freeBytes >= (40L << 30) ? "ok" : "warn", Title = "Espace libre sur le disque système : " + Fmt.Size(freeBytes), Detail = freeBytes >= (40L << 30) ? "Suffisant pour réduire le volume et réserver 30 Go à Linux." : "Prévoyez au moins 30 à 40 Go libres avant de créer un dual-boot." },
+                new Insight { Level = Os.IsAdmin ? "ok" : "warn", Title = Os.IsAdmin ? "Droits administrateur actifs" : "Mode administrateur requis", Detail = Os.IsAdmin ? "Prêt à lancer Hop avec accès aux partitions EFI." : "Passez OptiTech en administrateur pour créer la partition de démarrage." },
+            };
+            F<ItemsControl>("HopChecks").ItemsSource = checks;
+            var existing = GitHubTools.FindPortableTool("hop", "hop.exe");
+            F<TextBlock>("HopBtnText").Text = existing != null ? "Lancer Hop" : "Télécharger & lancer Hop";
+            F<TextBlock>("HopStatus").Text = existing != null ? "Hop est déjà prêt sur ce PC (" + existing + ")." : "Hop sera téléchargé en HTTPS depuis github.com/Arjun-Ingole/hop (environ 10 Mo).";
+        }
+
+        async void LaunchHop()
+        {
+            var existing = GitHubTools.FindPortableTool("hop", "hop.exe");
+            if (existing != null)
+            {
+                try { Process.Start(new ProcessStartInfo(existing) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(existing) }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
+                return;
+            }
+            string exe = null;
+            var ok = await Shell.I.RunJob("Téléchargement de Hop (Arjun-Ingole/hop)", true, job =>
+            {
+                exe = GitHubTools.EnsurePortableExe("Arjun-Ingole/hop", "hop", "hop.exe", "hop", job);
+                job.Summary = "Hop téléchargé et prêt à être lancé.";
+            });
+            RefreshHopPanel();
+            if (ok && exe != null)
+                try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(exe) }); }
+                catch (Exception e) { Shell.I.Toast(e.Message, "bad"); }
         }
 
         void LoadDisks()

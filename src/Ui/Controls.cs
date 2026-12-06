@@ -295,6 +295,7 @@ namespace OptiTech
         public static bool IsDark { get; private set; }
         /// <summary>Le fond de la fenêtre est fourni par Windows (acrylique ou Mica) : le nôtre devient transparent.</summary>
         public static bool Mica;
+        public static WallpaperPalette ActivePalette { get; private set; }
 
         public static void Apply(bool dark)
         {
@@ -303,18 +304,31 @@ namespace OptiTech
             var res = Application.Current.Resources;
             var map = dark ? Dark : Light;
             foreach (var kv in map) res[kv.Key] = Make(kv.Value);
+
+            var pal = WallpaperTheme.Resolve(dark);
+            ActivePalette = pal;
+
+            var accent = pal.Accent;
+            var blue = pal.Secondary;
+            var accentBrush = Solid(accent);
+            res["Accent"] = accentBrush;
+            res["AccentSoft"] = Solid(Color.FromArgb((byte)(dark ? 0x2A : 0x22), accent.R, accent.G, accent.B));
+            res["AccentColor"] = accent;
+            res["OnAccent"] = Solid(Luminance(accent) > 0.52 ? Color.FromRgb(4, 24, 20) : Colors.White);
+
+            if (!light)
+            {
+                // Fond teinté très subtilement par la couleur dominante du fond d'écran.
+                var tb = pal.TintBase;
+                res["WinBg"] = Solid(dark ? Color.FromRgb((byte)Math.Min(18, tb.R + 2), (byte)Math.Min(22, tb.G + 3), (byte)Math.Min(30, tb.B + 5))
+                                          : Color.FromRgb(tb.R, tb.G, tb.B));
+            }
             if (Mica && !light)
             {
                 res["WinBg"] = Brushes.Transparent;
-                res["SidebarBg"] = Make(dark ? "#42060912" : "#55FFFFFF");
-                res["ContentBg"] = Make(dark ? "#7A070B15" : "#86F4F7FC");
+                res["SidebarBg"] = Make(dark ? "#44060912" : "#58FFFFFF");
+                res["ContentBg"] = Make(dark ? "#76070B15" : "#82F4F7FC");
             }
-            var accent = Hex(map["Accent"]);
-            var blue = Hex(dark ? "#4B93FF" : "#256CE0");
-            var violet = Hex(dark ? "#8F64FF" : "#7A52E0");
-            var rose = Hex(dark ? "#E855B5" : "#D64BA3");
-            var cyan = Hex(dark ? "#22D3EE" : "#0891B2");
-            res["AccentColor"] = accent;
 
             if (light)
             {
@@ -330,42 +344,42 @@ namespace OptiTech
             }
             else
             {
-                // Verre liquide façon Apple : reflet lumineux en haut à gauche, corps givré translucide, légère teinte froide en bas.
+                // Verre liquide adaptatif : reflet spéculaire lumineux, corps translucide teinté par le fond d'écran.
                 res["Surface"] = LinearStops(new Point(0, 0), new Point(1, 1),
-                    new GradientStop(Color.FromArgb((byte)(dark ? 0x26 : 0xE6), 255, 255, 255), 0.0),
-                    new GradientStop(Color.FromArgb((byte)(dark ? 0x13 : 0xBD), 236, 244, 255), 0.45),
-                    new GradientStop(Color.FromArgb((byte)(dark ? 0x0C : 0xA2), 215, 228, 255), 1.0));
-                // Arête spéculaire : éclat blanc net en haut à gauche, qui s'efface puis reflète subtilement l'accent en bas à droite.
+                    new GradientStop(Color.FromArgb((byte)(dark ? 0x28 : 0xE8), 255, 255, 255), 0.0),
+                    new GradientStop(Color.FromArgb((byte)(dark ? 0x15 : 0xBE), (byte)((235 + accent.R / 10) > 255 ? 255 : 235 + accent.R / 10), (byte)((242 + accent.G / 10) > 255 ? 255 : 242 + accent.G / 10), 255), 0.45),
+                    new GradientStop(Color.FromArgb((byte)(dark ? 0x0D : 0xA4), 215, 228, 255), 1.0));
                 res["GlassBorder"] = LinearStops(new Point(0, 0), new Point(1, 1),
-                    new GradientStop(White((byte)(dark ? 0x82 : 0xFF)), 0.0),
-                    new GradientStop(White((byte)(dark ? 0x2C : 0xB8)), 0.28),
-                    new GradientStop(White((byte)(dark ? 0x14 : 0x7A)), 0.72),
-                    new GradientStop(Color.FromArgb((byte)(dark ? 0x4C : 0x55), accent.R, accent.G, accent.B), 1.0));
+                    new GradientStop(White((byte)(dark ? 0x86 : 0xFF)), 0.0),
+                    new GradientStop(White((byte)(dark ? 0x2E : 0xBA)), 0.28),
+                    new GradientStop(White((byte)(dark ? 0x14 : 0x7C)), 0.72),
+                    new GradientStop(Color.FromArgb((byte)(dark ? 0x56 : 0x5C), accent.R, accent.G, accent.B), 1.0));
                 res["GlassBorderSoft"] = LinearStops(new Point(0, 0), new Point(1, 1),
-                    new GradientStop(White((byte)(dark ? 0x4A : 0xEA)), 0.0),
-                    new GradientStop(White((byte)(dark ? 0x16 : 0x76)), 0.55),
-                    new GradientStop(Color.FromArgb((byte)(dark ? 0x2E : 0x38), blue.R, blue.G, blue.B), 1.0));
-                // Reflet supérieur discret qui donne l'épaisseur du verre sans aucun flou coûteux.
+                    new GradientStop(White((byte)(dark ? 0x4E : 0xEA)), 0.0),
+                    new GradientStop(White((byte)(dark ? 0x18 : 0x78)), 0.55),
+                    new GradientStop(Color.FromArgb((byte)(dark ? 0x34 : 0x3C), blue.R, blue.G, blue.B), 1.0));
                 res["CardSheen"] = LinearStops(new Point(0, 0), new Point(1, 0),
                     new GradientStop(White(0x00), 0.0),
-                    new GradientStop(White((byte)(dark ? 0x52 : 0xCC)), 0.22),
-                    new GradientStop(White((byte)(dark ? 0x24 : 0x88)), 0.65),
+                    new GradientStop(White((byte)(dark ? 0x58 : 0xCE)), 0.22),
+                    new GradientStop(White((byte)(dark ? 0x26 : 0x8A)), 0.65),
                     new GradientStop(White(0x00), 1.0));
             }
             res["AccentGradient"] = Linear(new Point(0, 0), new Point(1, 1), accent, blue);
-            res["LogoGradient"] = Linear(new Point(0, 0), new Point(1, 1), Hex("#48E8C7"), Hex("#4B93FF"), Hex("#9A6BFF"));
+            res["LogoGradient"] = Linear(new Point(0, 0), new Point(1, 1), accent, blue, pal.GlowB);
             res["GlassSheen"] = Linear(new Point(0, 0), new Point(0, 1), White(0x78), White(0x00));
 
-            // Halos colorés profonds derrière le verre (nébuleuse sombre : menthe, saphir, violet, touche magenta).
-            var k = light ? 0.0 : Mica ? 0.62 : 1.0;
-            res["AmbientA"] = Halo(accent, (byte)((dark ? 0x56 : 0x62) * k));
-            res["AmbientB"] = Halo(violet, (byte)((dark ? 0x5E : 0x54) * k));
-            res["AmbientC"] = Halo(blue, (byte)((dark ? 0x54 : 0x50) * k));
-            res["AmbientD"] = Halo(rose, (byte)((dark ? 0x3C : 0x38) * k));
-            res["AmbientE"] = Halo(cyan, (byte)((dark ? 0x32 : 0x3A) * k));
-            res["HeroGlow"] = Glow(accent, (byte)((dark ? 0x48 : 0x32) * (light ? 0.4 : 1.0)));
+            // Halos colorés issus du fond d'écran (ou du préréglage choisi).
+            var k = light ? 0.0 : Mica ? 0.64 : 1.0;
+            res["AmbientA"] = Halo(pal.GlowA, (byte)((dark ? 0x58 : 0x60) * k));
+            res["AmbientB"] = Halo(pal.GlowB, (byte)((dark ? 0x60 : 0x54) * k));
+            res["AmbientC"] = Halo(pal.GlowC, (byte)((dark ? 0x56 : 0x50) * k));
+            res["AmbientD"] = Halo(pal.GlowD, (byte)((dark ? 0x42 : 0x3A) * k));
+            res["AmbientE"] = Halo(accent, (byte)((dark ? 0x34 : 0x38) * k));
+            res["HeroGlow"] = Glow(accent, (byte)((dark ? 0x4E : 0x34) * (light ? 0.4 : 1.0)));
         }
 
+        static double Luminance(Color c) { return (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0; }
+        static SolidColorBrush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
         static Color Hex(string hex) { return (Color)ColorConverter.ConvertFromString(hex); }
         static Color White(byte a) { return Color.FromArgb(a, 255, 255, 255); }
 

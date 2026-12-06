@@ -72,6 +72,8 @@ namespace OptiTech
             return o;
         }
 
+        readonly Microsoft.Win32.UserPreferenceChangedEventHandler prefHandler;
+
         public Shell(bool solidBackground)
         {
             I = this;
@@ -81,7 +83,7 @@ namespace OptiTech
             host = F<ContentControl>("PageHost");
             btnMax = F<Button>("BtnMax");
 
-            foreach (var kv in new Dictionary<string, string> { {"home","NavHome"},{"optimize","NavOptimize"},{"clean","NavClean"},{"startup","NavStartup"},{"apps","NavApps"},{"tv","NavTv"},{"phone","NavPhone"},{"reinstall","NavReinstall"},{"usb","NavUsb"},{"diagnostic","NavDiagnostic"},{"tools","NavTools"},{"history","NavHistory"} })
+            foreach (var kv in new Dictionary<string, string> { {"home","NavHome"},{"optimize","NavOptimize"},{"personalize","NavPersonalize"},{"clean","NavClean"},{"startup","NavStartup"},{"apps","NavApps"},{"tv","NavTv"},{"phone","NavPhone"},{"reinstall","NavReinstall"},{"usb","NavUsb"},{"diagnostic","NavDiagnostic"},{"tools","NavTools"},{"history","NavHistory"} })
             {
                 var id = kv.Key;
                 var r = F<RadioButton>(kv.Value);
@@ -95,6 +97,15 @@ namespace OptiTech
             F<Button>("BtnTheme").Click += delegate { SetTheme(!Themes.IsDark); };
             F<Button>("BtnPalette").Click += delegate { OpenPalette(); };
 
+            // Réagit automatiquement si l'utilisateur change le fond d'écran ou la couleur d'accent Windows.
+            prefHandler = delegate(object s, Microsoft.Win32.UserPreferenceChangedEventArgs ev)
+            {
+                if (ev.Category != Microsoft.Win32.UserPreferenceCategory.Desktop && ev.Category != Microsoft.Win32.UserPreferenceCategory.General) return;
+                if (WallpaperTheme.Mode != "wallpaper") return;
+                Win.Dispatcher.BeginInvoke(new Action(() => RefreshGlassTheme()));
+            };
+            try { Microsoft.Win32.SystemEvents.UserPreferenceChanged += prefHandler; } catch { }
+
             Win.SourceInitialized += OnSourceInitialized;
             Win.StateChanged += delegate { UpdateMaxMargin(); };
             Win.Loaded += delegate { UpdateMaxMargin(); };
@@ -102,6 +113,7 @@ namespace OptiTech
             Win.Closing += delegate(object s, System.ComponentModel.CancelEventArgs e)
             {
                 if (jobRunning) { e.Cancel = true; Toast("Une opération est en cours : attendez la fin ou annulez-la.", "warn"); return; }
+                try { Microsoft.Win32.SystemEvents.UserPreferenceChanged -= prefHandler; } catch { }
                 if (!solid) WindowMemory.Save(Win);
                 Adb.StopServer();
             };
@@ -125,6 +137,7 @@ namespace OptiTech
             WireBlur();
             WireUpdate();
             ApplyLightweightVisuals();
+            RefreshWallpaperBackdrop();
             UpdateThemeButton();
         }
 
@@ -149,6 +162,31 @@ namespace OptiTech
         void ApplyLightweightVisuals()
         {
             F<Grid>("AmbientLayer").Visibility = Ui.Lightweight ? Visibility.Collapsed : Visibility.Visible;
+            RefreshWallpaperBackdrop();
+        }
+
+        public void RefreshWallpaperBackdrop()
+        {
+            var layer = F<Grid>("WallpaperLayer");
+            var img = F<Image>("WallpaperBackdrop");
+            if (Ui.Lightweight || WallpaperTheme.Mode != "wallpaper")
+            {
+                img.Source = null;
+                layer.Visibility = Visibility.Collapsed;
+                return;
+            }
+            var bmp = WallpaperTheme.LoadBackdropImage();
+            img.Source = bmp;
+            img.Opacity = Themes.IsDark ? 0.24 : 0.16;
+            layer.Visibility = bmp != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void RefreshGlassTheme()
+        {
+            WallpaperTheme.Invalidate();
+            Themes.Apply(Themes.IsDark);
+            ApplyLightweightVisuals();
+            UpdateThemeButton();
         }
 
         public void SetLightweight(bool on)
@@ -157,7 +195,7 @@ namespace OptiTech
             Themes.Apply(Themes.IsDark);
             ApplyLightweightVisuals();
             if (on) F<Grid>("Stage").Effect = null;
-            Toast(on ? "Mode léger activé : effets visuels et animations coupés." : "Mode verre dépoli activé.");
+            Toast(on ? "Mode léger activé : effets visuels et animations coupés." : "Mode verre liquide adaptatif activé.");
         }
 
         // ──────── Mise à jour depuis GitHub ────────
@@ -330,22 +368,29 @@ namespace OptiTech
             // Pages
             add("Page", "Accueil", "Score de santé, processeur, mémoire et actions rapides", "IcoGauge", () => Go("home"));
             add("Page", "Optimiser", "Profils et réglages réversibles de Windows", "IcoZap", () => Go("optimize"));
+            add("Page", "Personnalisation", "Optimisation visuelle pour la productivité et verre adaptatif", "IcoPalette", () => Go("personalize"));
+            add("Page", "Personnalisation › Modules Windows", "PowerToys, TranslucentTB, Windhawk, ExplorerPatcher, BatteryHub, Flyoobe", "IcoPalette", () => PageOf<PersonalizePage>("personalize").ShowTab(1));
+            add("Page", "Personnalisation › Assistant post-installation", "Parcours rapide Flyoobe, Win11Debloat et WinUtil", "IcoZap", () => PageOf<PersonalizePage>("personalize").ShowTab(2));
             add("Page", "Nettoyer", "Caches, fichiers temporaires et analyse de l'espace disque", "IcoSpark", () => Go("clean"));
             add("Page", "Nettoyer › Automatisation", "Programmer le nettoyage automatique du PC selon votre rythme", "IcoCalendar", () => PageOf<CleanPage>("clean").ShowTab(2));
             add("Page", "Nettoyer › Fichiers en double", "Trouver les doublons exacts (SHA-256) dans un dossier", "IcoCopy", () => PageOf<CleanPage>("clean").ShowTab(3));
             add("Page", "Démarrage", "Gérer les programmes lancés avec Windows", "IcoPower", () => Go("startup"));
             add("Page", "Applications", "Retirer, installer ou mettre à jour des logiciels via winget", "IcoGrid", () => Go("apps"));
             add("Page", "Applications › Mettre à jour", "Mettre à jour vos logiciels installés via winget", "IcoArrowUp", () => PageOf<AppsPage>("apps").ShowTab(2));
-            add("Page", "Téléviseur", "Android TV et Google TV : débloat, DNS, APK, télécommande", "IcoTv", () => Go("tv"));
-            add("Page", "Téléphone Android", "Smartphone Android (USB ou Wi-Fi) : débloat, nettoyage, DNS, ART", "IcoPhone", () => Go("phone"));
+            add("Page", "Applications › Recherche winget", "Rechercher et installer n'importe quel logiciel du catalogue winget", "IcoSearch", () => PageOf<AppsPage>("apps").ShowTab(3));
+            add("Page", "Téléviseur", "Android TV, Google TV et Shield TV : débloat, SmartTube, Jellyfin, scrcpy", "IcoTv", () => Go("tv"));
+            add("Page", "Téléphone Android", "Smartphone Android (USB/Wi-Fi) : UAD-NG, Shizuku, Canta, Obtainium, scrcpy", "IcoPhone", () => Go("phone"));
             add("Page", "Réinstaller", "Exporter et réimporter un profil de PC", "IcoPackage", () => Go("reinstall"));
             add("Page", "USB et ISO", "Clé bootable, multiboot, ISO personnalisée, SHA-256", "IcoUsb", () => Go("usb"));
-            add("Page", "Diagnostic", "Avant/après, mémoire, réseau, arrêts imprévus, santé des disques", "IcoActivity", () => Go("diagnostic"));
+            add("Page", "USB et ISO › Linux sans clé USB (Hop)", "Préparer et installer Linux en dual-boot sans clé USB", "IcoTerminal", () => PageOf<UsbPage>("usb").ShowTab(6));
+            add("Page", "Diagnostic", "Avant/après, batteries sans fil, mémoire, réseau, santé des disques", "IcoActivity", () => Go("diagnostic"));
+            add("Page", "Diagnostic › Batteries sans fil", "Surveiller souris, clavier, casque Bluetooth et manettes sans fil", "IcoBluetooth", () => Go("diagnostic"));
             add("Page", "Outils", "DISM/SFC, DNS, modes d'alimentation, pilotes, réseau", "IcoTool", () => Go("tools"));
             add("Page", "Historique", "Annuler des réglages et consulter le journal", "IcoClock", () => Go("history"));
 
             // Actions rapides
             add("Action", Themes.IsDark ? "Passer au thème clair" : "Passer au thème sombre", "Raccourci Ctrl+T", Themes.IsDark ? "IcoSun" : "IcoMoon", () => SetTheme(!Themes.IsDark));
+            add("Action", "Adapter le verre au fond d'écran du PC", "Recalcule la palette à partir du fond d'écran Windows actif", "IcoPalette", () => { WallpaperTheme.Mode = "wallpaper"; RefreshGlassTheme(); Toast("Palette synchronisée avec votre fond d'écran."); });
             add("Action", Ui.Lightweight ? "Réactiver les effets verre liquide" : "Activer le mode léger (sans animations)", "Idéal sur vieux PC ou bureau à distance", "IcoLayers", () => SetLightweight(!Ui.Lightweight));
             add("Action", "Rechercher une mise à jour d'OptiTech", "Vérifie les nouvelles versions sur GitHub", "IcoRefresh", () => CheckUpdates(true));
             add("Action", "Créer un point de restauration Windows", "Sauvegarde système avant modification", "IcoShield", async () =>
@@ -447,6 +492,7 @@ namespace OptiTech
             Themes.Apply(dark);
             Store.SetSetting("theme", dark ? "dark" : "light");
             if (hwnd != IntPtr.Zero) Backdrop.SetDarkFrame(hwnd, dark);
+            RefreshWallpaperBackdrop();
             UpdateThemeButton();
         }
 
@@ -473,6 +519,7 @@ namespace OptiTech
             {
                 case "home": return new HomePage();
                 case "optimize": return new OptimizePage();
+                case "personalize": return new PersonalizePage();
                 case "clean": return new CleanPage();
                 case "startup": return new StartupPage();
                 case "apps": return new AppsPage();

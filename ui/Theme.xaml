@@ -64,6 +64,11 @@
   <Geometry x:Key="IcoVolumeDown">M11 5L6 9H2v6h4l5 4V5z M15.54 8.46a5 5 0 0 1 0 7.07</Geometry>
   <Geometry x:Key="IcoMute">M11 5L6 9H2v6h4l5 4V5z M23 9l-6 6 M17 9l6 6</Geometry>
   <Geometry x:Key="IcoHomeBtn">M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10</Geometry>
+  <Geometry x:Key="IcoPalette">M12 2a10 10 0 0 0 0 20a1.5 1.5 0 0 0 1.5-1.5a1.5 1.5 0 0 0-.4-1a1.5 1.5 0 0 1 1.1-2.5H16a6 6 0 0 0 6-6c0-5-4.5-9-10-9z M7.5 10.5h.01 M10.5 7.5h.01 M14.5 7.5h.01 M17.5 10.5h.01</Geometry>
+  <Geometry x:Key="IcoCast">M2 16.1A5 5 0 0 1 5.9 20 M2 12.05A9 9 0 0 1 9.95 20 M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6 M2 20h.01</Geometry>
+  <Geometry x:Key="IcoBluetooth">M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11</Geometry>
+  <Geometry x:Key="IcoTerminal">M4 17l6-6-6-6 M12 19h8</Geometry>
+  <Geometry x:Key="IcoStore">M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z M3 6h18 M16 10a4 4 0 0 1-8 0</Geometry>
 
   <ScaleTransform x:Key="Scale18" ScaleX="0.75" ScaleY="0.75"/>
   <ScaleTransform x:Key="Scale14" ScaleX="0.6" ScaleY="0.6"/>

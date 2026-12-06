@@ -111,6 +111,53 @@
       </StackPanel>
     </Border>
 
+    <!-- Batteries des périphériques sans fil (Bluetooth, BLE, XInput + BatteryHub 2,4 GHz) -->
+    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+            <Button x:Name="BtnBatteryHub" Style="{StaticResource BtnGhost}" Padding="11,6" Margin="0,0,6,0" ToolTip="Télécharge et lance Wireless Device Battery Monitor (BatteryHub) pour les dongles 2,4 GHz Logitech, Razer, SteelSeries, Corsair, AirPods…">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoBluetooth}"/>
+                <TextBlock x:Name="BatteryHubLabel" Text="Ouvrir BatteryHub (2,4 GHz / barre des tâches)" Margin="7,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="BtnWirelessRefresh" Padding="10,6" ToolTip="Actualiser les batteries sans fil">
+              <Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoRefresh}"/>
+            </Button>
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center">
+            <DockPanel>
+              <Path DockPanel.Dock="Left" Style="{StaticResource IcoSm}" Data="{StaticResource IcoBluetooth}" TextElement.Foreground="{DynamicResource Accent}" Margin="0,0,9,0"/>
+              <TextBlock Text="Batteries des périphériques sans fil" Style="{StaticResource TxtH2}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource TxtSmall}" Margin="0,2,0,0" Text="Lecture native Bluetooth / BLE et manettes Xbox sans pilote constructeur. Pour les dongles USB 2,4 GHz propriétaires, lancez BatteryHub."/>
+          </StackPanel>
+        </DockPanel>
+        <ItemsControl x:Name="WirelessList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="16"/>
+                  <ColumnDefinition Width="220"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="64"/>
+                  <ColumnDefinition Width="140"/>
+                </Grid.ColumnDefinitions>
+                <Ellipse Style="{StaticResource LevelDot}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource TxtBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                <ProgressBar Grid.Column="2" Value="{Binding Percent, Mode=OneWay}" Maximum="100" Margin="12,0" Foreground="{DynamicResource Accent}"/>
+                <TextBlock Grid.Column="3" Text="{Binding PercentText}" Style="{StaticResource TxtBody}" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="4" Text="{Binding Detail}" Style="{StaticResource TxtSmall}" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="WirelessStatus" Style="{StaticResource TxtSmallAuto}" Margin="2,2,0,0"/>
+      </StackPanel>
+    </Border>
+
     <!-- Réseau actif & stabilité des 30 derniers jours -->
     <Grid Margin="0,0,0,14">
       <Grid.ColumnDefinitions>

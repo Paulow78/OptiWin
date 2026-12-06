@@ -15,7 +15,15 @@
       <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
 
-    <!-- Halos de couleur (nébuleuse sombre) : mis en cache GPU une seule fois pour rester ultra-fluide -->
+    <!-- Fond d'écran flouté du PC (glassmorphisme adaptatif, mis en cache GPU une seule fois) -->
+    <Grid x:Name="WallpaperLayer" Grid.ColumnSpan="2" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed">
+      <Grid.CacheMode><BitmapCache/></Grid.CacheMode>
+      <Image x:Name="WallpaperBackdrop" Stretch="UniformToFill" Margin="-48" Opacity="0.24" RenderOptions.BitmapScalingMode="LowQuality">
+        <Image.Effect><BlurEffect Radius="44" RenderingBias="Performance"/></Image.Effect>
+      </Image>
+    </Grid>
+
+    <!-- Halos de couleur adaptatifs : mis en cache GPU une seule fois pour rester ultra-fluide -->
     <Grid x:Name="AmbientLayer" Grid.ColumnSpan="2" ClipToBounds="True" IsHitTestVisible="False">
       <Grid.CacheMode><BitmapCache/></Grid.CacheMode>
       <Ellipse Width="740" Height="740" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-260,-260,0,0" Fill="{DynamicResource AmbientA}"/>
@@ -55,7 +63,7 @@
             </Grid>
             <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
               <TextBlock Text="OptiTech" FontFamily="{StaticResource FontDisplay}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
-              <TextBlock x:Name="VersionText" Text="26.11.5" FontSize="11" Foreground="{DynamicResource TextFaint}" Margin="0,-2,0,0"/>
+              <TextBlock x:Name="VersionText" Text="26.12.1" FontSize="11" Foreground="{DynamicResource TextFaint}" Margin="0,-2,0,0"/>
             </StackPanel>
           </StackPanel>
 
@@ -105,12 +113,13 @@
             <RadioButton x:Name="NavHome" Style="{StaticResource NavItem}" GroupName="Nav" Content="Accueil" Tag="{StaticResource IcoGauge}" ToolTip="Ctrl+1"/>
             <TextBlock Text="ENTRETENIR" Style="{StaticResource NavSection}"/>
             <RadioButton x:Name="NavOptimize" Style="{StaticResource NavItem}" GroupName="Nav" Content="Optimiser" Tag="{StaticResource IcoZap}" ToolTip="Ctrl+2"/>
+            <RadioButton x:Name="NavPersonalize" Style="{StaticResource NavItem}" GroupName="Nav" Content="Personnalisation" Tag="{StaticResource IcoPalette}" ToolTip="Productivité visuelle, modules Windows et verre adaptatif"/>
             <RadioButton x:Name="NavClean" Style="{StaticResource NavItem}" GroupName="Nav" Content="Nettoyer" Tag="{StaticResource IcoSpark}" ToolTip="Ctrl+3"/>
             <RadioButton x:Name="NavStartup" Style="{StaticResource NavItem}" GroupName="Nav" Content="Démarrage" Tag="{StaticResource IcoPower}" ToolTip="Ctrl+4"/>
             <RadioButton x:Name="NavApps" Style="{StaticResource NavItem}" GroupName="Nav" Content="Applications" Tag="{StaticResource IcoGrid}" ToolTip="Ctrl+5"/>
             <TextBlock Text="ANDROID" Style="{StaticResource NavSection}"/>
-            <RadioButton x:Name="NavTv" Style="{StaticResource NavItem}" GroupName="Nav" Content="Téléviseur" Tag="{StaticResource IcoTv}" ToolTip="Android TV et Google TV"/>
-            <RadioButton x:Name="NavPhone" Style="{StaticResource NavItem}" GroupName="Nav" Content="Téléphone" Tag="{StaticResource IcoPhone}" ToolTip="Smartphone Android (USB ou Wi-Fi)"/>
+            <RadioButton x:Name="NavTv" Style="{StaticResource NavItem}" GroupName="Nav" Content="Téléviseur" Tag="{StaticResource IcoTv}" ToolTip="Android TV, Google TV, Shield TV"/>
+            <RadioButton x:Name="NavPhone" Style="{StaticResource NavItem}" GroupName="Nav" Content="Téléphone" Tag="{StaticResource IcoPhone}" ToolTip="Smartphone Android (USB, Wi-Fi, scrcpy, Shizuku)"/>
             <TextBlock Text="INSTALLER" Style="{StaticResource NavSection}"/>
             <RadioButton x:Name="NavReinstall" Style="{StaticResource NavItem}" GroupName="Nav" Content="Réinstaller" Tag="{StaticResource IcoPackage}" ToolTip="Ctrl+6"/>
             <RadioButton x:Name="NavUsb" Style="{StaticResource NavItem}" GroupName="Nav" Content="USB et ISO" Tag="{StaticResource IcoUsb}" ToolTip="Ctrl+7"/>

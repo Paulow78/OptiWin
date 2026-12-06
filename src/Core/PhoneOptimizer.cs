@@ -9,7 +9,7 @@ namespace OptiTech
 {
     public sealed class PhoneInfo
     {
-        public string Brand = "", Model = "", Android = "", Serial = "", SecurityPatch = "", Soc = "", Resolution = "";
+        public string Brand = "", Model = "", Android = "", Serial = "", SecurityPatch = "", Soc = "", Resolution = "", Abi = "";
         public int Sdk, BatteryLevel = -1;
         public double BatteryTempC = -1;
         public string BatteryHealth = "", BatteryStatus = "";
@@ -51,24 +51,30 @@ namespace OptiTech
 
     /// <summary>
     /// Optimiseur pour smartphone Android (USB ou Wi-Fi / Débogage sans fil).
-    /// Mêmes garanties que sur Windows et Android TV : catalogue sûr, blocage strict des composants vitaux
-    /// (appels, SMS, contacts, clavier, caméra, système, lanceur actif, Play Store), suivi par appareil
-    /// avant toute modification, et rétablissement réversible en un clic.
+    /// Mêmes garanties que sur Windows et Android TV : catalogue UAD-NG sûr (130+ paquets classés par niveau),
+    /// blocage strict des composants vitaux (appels, SMS, contacts, clavier, caméra, système, lanceur actif,
+    /// Play Store), suivi par appareil avant toute modification, et rétablissement réversible en un clic.
     /// </summary>
     public static class PhoneOptimizer
     {
         public const string GAds = "Publicités, pistage et installeurs fantômes",
+                            GCarrier = "Applications opérateurs (Orange, SFR, Bouygues, etc.)",
                             GSamsung = "Samsung (Galaxy / One UI)",
                             GXiaomi = "Xiaomi / Redmi / POCO (MIUI / HyperOS)",
                             GOppo = "Oppo / Realme / OnePlus (ColorOS / OxygenOS)",
-                            GOther = "Motorola / Huawei / Honor",
+                            GOther = "Motorola / Sony / Huawei / Honor",
                             GSocial = "Réseaux sociaux et partenaires préinstallés",
                             GGoogle = "Extras Google (optionnels)";
 
-        static TvItem I(string pkg, string label, string group, bool rec, string note)
-        { return new TvItem { Package = pkg, Label = label, Group = group, Recommended = rec, Note = note }; }
+        public const string TierRec = "Recommandé", TierOpt = "Optionnel", TierAdv = "Avancé";
 
-        /// <summary>Catalogue sûr et vérifié de bloatwares Android (85+ paquets).</summary>
+        static TvItem I(string pkg, string label, string group, bool rec, string note, string tier = null)
+        {
+            var t = tier ?? (rec ? TierRec : TierOpt);
+            return new TvItem { Package = pkg, Label = label, Group = group, Recommended = rec, Note = note, Tier = t };
+        }
+
+        /// <summary>Catalogue sûr et vérifié inspiré d'UAD-NG (130+ paquets classés Recommandé / Optionnel / Avancé).</summary>
         public static List<TvItem> Catalog()
         {
             return new List<TvItem>
@@ -79,22 +85,45 @@ namespace OptiTech
                 I("com.facebook.services", "Facebook Services", GAds, true, "Service de fond Meta permanent"),
                 I("com.aura.oobe.samsung", "AppCloud / Aura (Samsung)", GAds, true, "Installe des jeux et apps sponsorisés après les mises à jour"),
                 I("com.aura.oobe.samsung.gl", "AppCloud Global (Samsung)", GAds, true, "Installeur d'applications sponsorisées"),
+                I("com.aura.oobe.bouygues", "AppCloud Bouygues", GAds, true, "Installeur d'applications sponsorisées"),
+                I("com.aura.oobe.vodafone", "AppCloud Vodafone", GAds, true, "Installeur d'applications sponsorisées"),
                 I("com.dti.samsung", "Digital Turbine (Samsung)", GAds, true, "Recommandations et préinstallations publicitaires"),
                 I("com.dti.motorola", "Digital Turbine (Motorola)", GAds, true, "Installeur d'applications sponsorisées"),
+                I("com.dti.tracfone", "Digital Turbine (opérateur)", GAds, true, "Installeur publicitaire"),
                 I("com.ironsrc.appcloud.oobe", "IronSource AppCloud", GAds, true, "Installeur d'apps sponsorisées opérateur"),
                 I("com.ironsrc.appcloud.oobe.hutchison", "IronSource AppCloud (opérateur)", GAds, true, "Installeur publicitaire"),
                 I("com.google.android.feedback", "Envoi d'avis à Google", GAds, true, "Rapports de commentaires"),
                 I("com.google.android.partnersetup", "Google Partner Setup", GAds, true, "Préconfiguration partenaire"),
-                I("com.google.android.apps.turbo", "Device Health Services (prédictions)", GAds, false, "Estimation d'autonomie restante"),
+                I("com.google.android.apps.turbo", "Device Health Services (prédictions)", GAds, false, "Estimation d'autonomie restante", TierAdv),
+                I("com.google.android.as.oss", "Private Compute Services", GAds, false, "Services de suggestions IA locales Google", TierAdv),
                 I("com.miui.msa.global", "MSA — Publicités MIUI/HyperOS", GAds, true, "Moteur d'affichage des publicités système Xiaomi"),
                 I("com.miui.analytics", "Statistiques Xiaomi (Analytics)", GAds, true, "Collecte de télémétrie en continu"),
                 I("com.miui.daemon", "MIUI Daemon", GAds, true, "Collecte d'usage en arrière-plan"),
-                I("com.xiaomi.joyose", "Xiaomi Joyose", GAds, false, "Télémétrie et gestion thermique/jeux (désactiver peut affecter certains jeux)"),
+                I("com.xiaomi.joyose", "Xiaomi Joyose", GAds, false, "Télémétrie et gestion thermique/jeux (désactiver peut affecter certains jeux)", TierAdv),
                 I("com.samsung.android.rubin.app", "Service de personnalisation Samsung", GAds, true, "Analyse vos habitudes d'utilisation"),
                 I("com.samsung.android.ipsgeofence", "Géolocalisation publicitaire Samsung", GAds, true, "Visites de lieux pour ciblage"),
-                I("com.samsung.android.mdx.kit", "Samsung Diagnostics / Kit", GAds, false, "Télémétrie Samsung"),
+                I("com.samsung.android.mdx.kit", "Samsung Diagnostics / Kit", GAds, false, "Télémétrie Samsung", TierAdv),
+                I("com.samsung.android.dqagent", "Samsung Device Quality Agent", GAds, true, "Collecte de diagnostics qualité Samsung"),
+                I("com.samsung.android.beaconmanager", "Samsung Beacon Manager", GAds, true, "Détection de balises marketing Bluetooth"),
                 I("com.heytap.mcs", "Push marketing HeyTap", GAds, true, "Notifications promotionnelles Oppo/Realme"),
                 I("com.nearme.statistics.rom", "Statistiques ColorOS / Realme", GAds, true, "Mesure d'usage"),
+                I("com.oplus.statistics.rom", "Statistiques Oplus / OnePlus", GAds, true, "Télémétrie OxygenOS / ColorOS"),
+                I("com.android.traceur", "Traceur système Android", GAds, true, "Enregistreur de traces développeur inutilisé au quotidien"),
+
+                // Opérateurs mobiles (France / Europe / US — UAD-NG)
+                I("com.orange.aura.oobe", "AppCloud / Aura Orange", GCarrier, true, "Installeur d'applications sponsorisées Orange"),
+                I("com.orange.update", "Mise à jour apps Orange", GCarrier, true, "Pousse des apps partenaires Orange"),
+                I("com.orange.mylivebox.fr", "Orange et moi / Ma Livebox", GCarrier, false, "Application opérateur préinstallée"),
+                I("com.orange.mail.fr", "Mail Orange", GCarrier, false, "Client mail opérateur préinstallé"),
+                I("com.sfr.android.sfrjeux", "SFR Jeux", GCarrier, true, "Boutique de jeux préinstallée SFR"),
+                I("com.sfr.android.moncompte", "SFR & Moi", GCarrier, false, "Application opérateur préinstallée"),
+                I("com.sfr.android.sfrcloud", "SFR Cloud", GCarrier, false, "Stockage cloud opérateur"),
+                I("com.bouyguestelecom.ecm.android", "Bouygues Telecom (Espace client)", GCarrier, false, "Application opérateur préinstallée"),
+                I("fr.bouyguestelecom.tv.android", "B.tv (Bouygues)", GCarrier, false, "Application TV opérateur préinstallée"),
+                I("com.vodafone.mCare", "My Vodafone", GCarrier, false, "Application opérateur préinstallée"),
+                I("com.att.dh", "Device Help (AT&T)", GCarrier, true, "Application opérateur préinstallée"),
+                I("com.vzw.hss.myverizon", "My Verizon", GCarrier, false, "Application opérateur préinstallée"),
+                I("com.tmobile.pr.adapt", "T-Mobile AppSelector", GCarrier, true, "Installeur d'apps sponsorisées opérateur"),
 
                 // Samsung (Galaxy / One UI)
                 I("com.samsung.android.bixby.agent", "Bixby Voice", GSamsung, false, "Assistant vocal Samsung"),
@@ -108,14 +137,22 @@ namespace OptiTech
                 I("com.samsung.android.aremoji", "AR Emoji", GSamsung, true, "Avatars animés"),
                 I("com.samsung.android.aremojieditor", "Éditeur AR Emoji", GSamsung, true, ""),
                 I("com.sec.android.mimage.avatarstickers", "Autocollants AR Emoji", GSamsung, true, ""),
+                I("com.samsung.android.ardrawing", "Dessin AR (AR Doodle)", GSamsung, true, "Effets de dessin en réalité augmentée"),
                 I("com.samsung.android.game.gamehome", "Gaming Hub / Game Launcher", GSamsung, false, "Regroupe les jeux et ajoute des pubs de jeux"),
+                I("com.samsung.android.game.gametools", "Game Booster / Game Tools", GSamsung, false, "Surcouche en jeu Samsung", TierAdv),
                 I("com.samsung.android.app.tips", "Conseils Samsung (Tips)", GSamsung, true, "Guides et astuces préinstallés"),
+                I("com.samsung.android.app.sbrowseredge", "Volet Edge Samsung Internet", GSamsung, true, "Extension latérale du navigateur Samsung"),
+                I("com.samsung.android.app.cocktailbarservice", "Écran latéral (Edge Panels)", GSamsung, false, "Volet latéral coulissant One UI", TierAdv),
+                I("com.samsung.android.mapsagent", "Recommandations d'apps Samsung", GSamsung, true, "Suggestions commerciales lors de la configuration"),
+                I("com.samsung.android.dynamiclock", "Écran verrouillage dynamique Samsung", GSamsung, true, "Change automatiquement les fonds d'écran avec pubs"),
+                I("com.samsung.android.samsungpass", "Samsung Pass", GSamsung, false, "Si vous utilisez Bitwarden ou KeePassXC"),
+                I("com.samsung.android.samsungpassautofill", "Saisie auto Samsung Pass", GSamsung, false, "Si vous n'utilisez pas Samsung Pass"),
                 I("com.sec.android.app.sbrowser", "Samsung Internet", GSamsung, false, "Si vous utilisez Chrome, Firefox ou Brave"),
                 I("com.samsung.android.spay", "Samsung Wallet / Pay", GSamsung, false, "Si vous n'utilisez pas Samsung Pay"),
                 I("com.samsung.android.scloud", "Samsung Cloud", GSamsung, false, "Si vous utilisez Google Drive / Photos"),
                 I("com.samsung.android.app.watchmanagerstub", "Installeur Galaxy Wearable", GSamsung, false, "Si vous n'avez pas de montre/écouteurs Galaxy"),
                 I("com.samsung.android.app.routines", "Modes et routines", GSamsung, false, "Automatisations Samsung"),
-                I("com.sec.android.app.samsungapps", "Galaxy Store", GSamsung, false, "Boutique Samsung (gardez-la si vous mettez à jour les apps Samsung)"),
+                I("com.sec.android.app.samsungapps", "Galaxy Store", GSamsung, false, "Boutique Samsung (gardez-la si vous mettez à jour les apps Samsung)", TierAdv),
 
                 // Xiaomi / Redmi / POCO (MIUI / HyperOS)
                 I("com.mi.globalbrowser", "Navigateur Mi", GXiaomi, true, "Navigateur préinstallé avec flux d'actualités"),
@@ -130,10 +167,13 @@ namespace OptiTech
                 I("com.miui.hybrid.accessory", "Accessoire Quick Apps", GXiaomi, true, ""),
                 I("com.xiaomi.glgm", "Jeux Xiaomi (Game Center)", GXiaomi, true, "Portail de jeux préinstallé"),
                 I("com.xiaomi.payment", "Mi Coin / Paiements Xiaomi", GXiaomi, true, ""),
+                I("com.xiaomi.midrop", "ShareMe (Mi Drop)", GXiaomi, false, "Doublon si vous utilisez LocalSend"),
+                I("com.miui.mishare.connectivity", "Mi Share", GXiaomi, false, "Partage propriétaire Xiaomi", TierAdv),
+                I("com.miui.phrase", "Expressions fréquentes MIUI", GXiaomi, true, "Suggestions clavier MIUI"),
                 I("com.miui.compass", "Boussole Xiaomi", GXiaomi, false, ""),
                 I("com.miui.notes", "Notes Xiaomi", GXiaomi, false, "Si vous utilisez un autre bloc-notes"),
                 I("com.mi.globalminusscreen", "App Vault (écran gauche)", GXiaomi, false, "Widgets et actualités à gauche de l'accueil"),
-                I("com.miui.cloudservice", "Xiaomi Cloud", GXiaomi, false, "Si vous n'utilisez pas la sauvegarde Xiaomi"),
+                I("com.miui.cloudservice", "Xiaomi Cloud", GXiaomi, false, "Si vous n'utilisez pas la sauvegarde Xiaomi", TierAdv),
                 I("com.miui.cleanmaster", "Nettoyeur MIUI", GXiaomi, false, "Outil préinstallé contenant des publicités"),
 
                 // Oppo / Realme / OnePlus (ColorOS / OxygenOS)
@@ -142,21 +182,30 @@ namespace OptiTech
                 I("com.heytap.pictorial", "Magazine écran de verrouillage", GOppo, true, "Fonds d'écran et articles sur l'écran verrouillé"),
                 I("com.heytap.music", "Musique HeyTap", GOppo, true, ""),
                 I("com.heytap.cloud", "HeyTap Cloud", GOppo, false, "Si vous n'utilisez pas le cloud Oppo/Realme"),
+                I("com.heytap.usercenter", "Compte HeyTap", GOppo, false, "Synchronisation de compte Oppo/Realme", TierAdv),
                 I("com.finshell.wallet", "FinShell Pay", GOppo, true, "Portefeuille commercial préinstallé"),
                 I("com.coloros.gamespace", "Espace Jeux (Game Space)", GOppo, false, ""),
+                I("com.oplus.games", "Jeux Oplus / OnePlus", GOppo, false, "Hub de jeux préinstallé"),
                 I("com.oneplus.mall", "OnePlus Store", GOppo, true, "Boutique promotionnelle OnePlus"),
                 I("net.oneplus.forums", "OnePlus Community", GOppo, true, "Application forum préinstallée"),
                 I("com.oplus.logkit", "Oplus LogKit", GOppo, true, "Journaux de diagnostic en fond"),
+                I("com.oppo.quicksearchbox", "Recherche globale Oppo", GOppo, true, "Barre de recherche avec recommandations"),
 
-                // Motorola / Huawei / Honor
+                // Motorola / Sony / Huawei / Honor
                 I("com.motorola.ccc.notification", "Notifications Motorola", GOther, true, "Messages promotionnels et astuces"),
                 I("com.motorola.genie", "Aide Motorola", GOther, true, "Guide préinstallé"),
                 I("com.motorola.bug2go", "Bug2Go Motorola", GOther, true, "Collecte de rapports de bogue"),
                 I("com.motorola.brapps", "Applications partenaires Motorola", GOther, true, ""),
+                I("com.motorola.gamemode", "Gametime Motorola", GOther, false, "Surcouche de jeux Motorola"),
+                I("com.sonymobile.xperialounge.services", "Xperia Lounge Services", GOther, true, "Service promotionnel Sony"),
+                I("com.sonymobile.support", "Assistance Sony", GOther, true, "Guide préinstallé Sony"),
+                I("com.sonyericsson.music", "Musique Sony", GOther, false, "Si vous utilisez un autre lecteur audio"),
                 I("com.huawei.tips", "Conseils Huawei", GOther, true, ""),
                 I("com.huawei.search", "HiSearch Huawei", GOther, true, "Barre de recherche et suggestions"),
+                I("com.huawei.appmarket", "AppGallery Huawei", GOther, false, "Boutique Huawei (garder si vous n'avez pas le Play Store)", TierAdv),
                 I("com.huawei.vassistant", "Assistant vocal Huawei", GOther, false, ""),
                 I("com.hihonor.tips", "Conseils Honor", GOther, true, ""),
+                I("com.hihonor.hiboard", "Honor Assistant (écran gauche)", GOther, true, "Flux d'actualités et cartes sponsorisées"),
 
                 // Réseaux sociaux et partenaires préinstallés (décochés par défaut si l'utilisateur s'en sert)
                 I("com.facebook.katana", "Facebook", GSocial, false, "Si vous ne l'utilisez pas"),
@@ -166,6 +215,7 @@ namespace OptiTech
                 I("com.linkedin.android", "LinkedIn", GSocial, false, "Si vous ne l'utilisez pas"),
                 I("com.snapchat.android", "Snapchat", GSocial, false, "Si vous ne l'utilisez pas"),
                 I("com.amazon.mShop.android.shopping", "Amazon Shopping", GSocial, false, "Si vous ne l'utilisez pas"),
+                I("com.amazon.avod.thirdpartyclient", "Prime Video", GSocial, false, "Si vous ne l'utilisez pas"),
                 I("com.booking", "Booking.com", GSocial, true, "Application partenaire préinstallée"),
                 I("com.netflix.mediaclient", "Netflix", GSocial, false, "Si vous ne l'utilisez pas"),
                 I("com.spotify.music", "Spotify", GSocial, false, "Si vous ne l'utilisez pas"),
@@ -175,6 +225,8 @@ namespace OptiTech
                 I("com.microsoft.office.outlook", "Microsoft Outlook", GSocial, false, "Si vous ne l'utilisez pas"),
                 I("com.ebay.mobile", "eBay", GSocial, true, "Application partenaire préinstallée"),
                 I("com.einnovation.temu", "Temu", GSocial, true, "Application partenaire préinstallée"),
+                I("com.alibaba.aliexpresshd", "AliExpress", GSocial, true, "Application partenaire préinstallée"),
+                I("com.king.candycrushsaga", "Candy Crush Saga", GSocial, true, "Jeu partenaire préinstallé"),
 
                 // Extras Google (non essentiels)
                 I("com.google.android.videos", "Google TV / Play Films", GGoogle, false, "Si vous ne louez pas de films sur Google"),
@@ -185,8 +237,10 @@ namespace OptiTech
                 I("com.google.android.apps.magazines", "Google Actualités", GGoogle, false, "Si vous ne l'utilisez pas"),
                 I("com.google.android.apps.books", "Google Play Livres", GGoogle, true, "Rarement utilisé"),
                 I("com.google.android.apps.podcasts", "Google Podcasts", GGoogle, true, "Service arrêté par Google"),
+                I("com.google.android.apps.googleassistant", "Assistant Google (raccourci)", GGoogle, false, "Si vous n'utilisez pas l'Assistant vocal"),
                 I("com.google.android.projection.gearhead", "Android Auto", GGoogle, false, "Si vous n'utilisez pas Android Auto en voiture"),
-                I("com.google.android.apps.wellbeing", "Bien-être numérique", GGoogle, false, "Suivi du temps d'écran en arrière-plan"),
+                I("com.google.android.apps.wellbeing", "Bien-être numérique", GGoogle, false, "Suivi du temps d'écran en arrière-plan", TierAdv),
+                I("com.google.android.apps.safetyhub", "Sécurité personnelle Google", GGoogle, false, "Gardez-la si vous utilisez les alertes d'urgence", TierAdv),
             };
         }
 
@@ -220,6 +274,18 @@ namespace OptiTech
             if (string.IsNullOrEmpty(pkg)) return true;
             return ProtectedExact.Contains(pkg, StringComparer.OrdinalIgnoreCase)
                 || ProtectedPrefix.Any(p => pkg.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Démarre le service Shizuku (RikkaApps/Shizuku) par ADB pour autoriser Canta et les outils sans root.</summary>
+        public static string StartShizuku(string adb, string serial, Job job)
+        {
+            job.Status("Démarrage du service Shizuku sur le smartphone");
+            var o = Adb.Shell(adb, serial, "sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh", job.Token).Trim();
+            if (o.Length > 0) job.Log(o);
+            if (o.IndexOf("No such file", StringComparison.OrdinalIgnoreCase) >= 0 || o.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0)
+                throw new InvalidOperationException("Shizuku n'a pas encore été ouvert une première fois sur le téléphone. Installez Shizuku, ouvrez l'application sur le téléphone puis relancez « Démarrer Shizuku ».");
+            Store.AddHistory("phone:shizuku", "Shizuku démarré via ADB", serial);
+            return o;
         }
 
         /// <summary>Extrait niveau (%), température (°C), santé et état depuis « dumpsys battery ».</summary>
@@ -275,7 +341,8 @@ namespace OptiTech
                 Android = g("ro.build.version.release"),
                 Serial = g("ro.serialno"),
                 SecurityPatch = g("ro.build.version.security_patch"),
-                Soc = g("ro.soc.model").Length > 0 ? g("ro.soc.model") : g("ro.board.platform")
+                Soc = g("ro.soc.model").Length > 0 ? g("ro.soc.model") : g("ro.board.platform"),
+                Abi = g("ro.product.cpu.abi")
             };
             int sdk; int.TryParse(g("ro.build.version.sdk"), out sdk); info.Sdk = sdk;
             TvOptimizer.ParseDf(Adb.Shell(adb, serial, "df -k /data", ct), out info.StorageTotal, out info.StorageFree);
@@ -297,9 +364,9 @@ namespace OptiTech
                 if (homePackage != null && string.Equals(pkg, homePackage, StringComparison.OrdinalIgnoreCase)) continue;
                 var m = catalog.FirstOrDefault(c => c.Package.EndsWith(".") ? pkg.StartsWith(c.Package, StringComparison.OrdinalIgnoreCase) : string.Equals(pkg, c.Package, StringComparison.OrdinalIgnoreCase));
                 if (m == null) continue;
-                res.Add(new TvItem { Package = pkg, Label = m.Label, Note = m.Note, Group = m.Group, Recommended = m.Recommended, Selected = m.Recommended });
+                res.Add(new TvItem { Package = pkg, Label = m.Label, Note = m.Note, Group = m.Group, Tier = m.Tier, Recommended = m.Recommended, Selected = m.Recommended });
             }
-            var order = new[] { GAds, GSamsung, GXiaomi, GOppo, GOther, GSocial, GGoogle };
+            var order = new[] { GAds, GCarrier, GSamsung, GXiaomi, GOppo, GOther, GSocial, GGoogle };
             return res.OrderBy(i => Array.IndexOf(order, i.Group)).ThenByDescending(i => i.Recommended).ThenBy(i => i.Label).ToList();
         }
 

@@ -1,6 +1,29 @@
 # Journal des versions
 
-Le numéro de version suit la date : `26.11.5` est la cinquième version publiée en novembre 2026. Jusqu'à la 26.11.1, l'application s'appelait OptiWin.
+Le numéro de version suit la date : `26.12.1` est la première version publiée en décembre 2026. Jusqu'à la 26.11.1, l'application s'appelait OptiWin.
+
+## 26.12.1
+
+### Glassmorphisme adaptatif au fond d'écran & Nouvelle section Personnalisation
+
+- **Verre liquide adaptatif au fond d'écran du PC** : OptiTech lit votre fond d'écran Windows actif, extrait automatiquement une palette harmonieuse à 4 quadrants en quelques millisecondes et projette un arrière-plan flouté léger mis en cache GPU (`BitmapCache`) derrière les cartes vitrées. Les accents, halos, bordures et reflets se mettent à jour automatiquement dès que vous changez de fond d'écran (`SystemEvents.UserPreferenceChanged`), avec 4 préréglages manuels (*Nébuleuse*, *Émeraude*, *Saphir*, *Améthyste*) et un **mode léger** instantané.
+- **Nouvelle page « Personnalisation » (Productivité visuelle)** :
+  - **Productivité & Bureau** : 3 préréglages en 1 clic (*Focus Zen*, *Productivité & Dev*, *Windows 10 Classique*) + *Rétablir l'apparence*, bouton *Redémarrer l'Explorateur* et interrupteurs visuels réversibles (barre des tâches, Démarrer, Explorateur, Alt+Tab sans onglets Edge, Win+V, répétition clavier rapide, couleur d'accent sur barres de titre, chemin complet, déplier dossier actif).
+  - **Modules Windows open-source (1 clic)** : téléchargement HTTPS et lancement direct (en mode portable pour éviter les blocages admin de `winget`) de **Microsoft PowerToys**, **TranslucentTB**, **Windhawk**, **ExplorerPatcher**, **Wireless Device Battery Monitor (BatteryHub)**, **UniGetUI**, **Flyoobe** et **LocalSend**.
+  - **Assistant post-installation** : parcours guidé en 4 étapes inspiré de **Flyoobe**, **Win11Debloat** et **WinUtil** (nettoyage IA/Copilot/Recall/pubs, bureau productif, mises à jour sécurité prioritaire sur 365 jours, packs logiciels essentiels) + lancement de Flyoobe portable.
+
+### Batteries sans fil, Win11Debloat, WinUtil, UniGetUI & Hop
+
+- **Moniteur natif de batteries sans fil (Accueil & Diagnostic)** : inspiré de **Wireless-Device-Battery-Monitor**, lit directement la batterie des souris, claviers, casques Bluetooth/BLE (`cfgmgr32`) et manettes Xbox (`XInput`) sans aucun pilote constructeur, avec installation portable en 1 clic de **BatteryHub** pour les dongles 2,4 GHz propriétaires (Logitech, Razer, SteelSeries, Corsair, AirPods, DualSense).
+- **Optimiser (80+ réglages)** : 15 nouveaux réglages réversibles issus de **Win11Debloat** et **WinUtil** (Windows Spotlight, encarts IA d'Edge, mode *Mises à jour sécurité prioritaire* reportant les grosses versions d'un an tout en gardant 100 % des correctifs de sécurité et Defender actifs, productivité bureau/Explorateur).
+- **Applications › Recherche winget & Packs rapides** : nouvel onglet inspiré d'**UniGetUI** pour rechercher et installer n'importe quel logiciel du catalogue officiel `winget` en direct, bouton *Ouvrir UniGetUI complet*, catalogue étendu (Win11Debloat + modules Windows) et 4 packs rapides (*Essentiels*, *Productivité*, *Personnalisation*, *Développement*).
+- **USB et ISO › Linux sans clé USB (Hop)** : nouvel onglet intégrant **Arjun-Ingole/hop** avec vérification automatique de compatibilité (UEFI, Secure Boot, espace libre), raccourci Gestion des disques et téléchargement/lancement direct de `hop.exe`.
+
+### Smartphone Android & Android TV / NVIDIA Shield TV
+
+- **Contrôle d'écran en direct (`scrcpy`)** : bouton 1 clic sur **Téléphone** (normal et *écran éteint* `--turn-screen-off --stay-awake`) et sur **Téléviseur** téléchargeant automatiquement **Genymobile/scrcpy** portable.
+- **Téléphone Android (UAD-NG + Shizuku + Apps libres)** : catalogue étendu à **130+ paquets** (dont opérateurs FR/EU/US et Sony) avec filtres de niveaux **UAD-NG** (*Recommandé*, *Optionnel*, *Avancé*), désactivation réversible depuis la liste d'apps tierces, et nouvel onglet **Apps libres & Shizuku** : démarrage en 1 clic de **Shizuku** par ADB + installation APK adaptée au processeur (ABI) depuis GitHub Releases de **Shizuku**, **Canta**, **Obtainium**, **ReVanced Manager** et **LocalSend**.
+- **Téléviseur Android TV / Shield TV (Shield Optimizer + CleanYourTV + Boutique TV)** : catalogue étendu à **75+ paquets** (incluant **NVIDIA Shield Optimizer**), réglage réversible du **gel des applications en cache** (Android 11+), et nouvel onglet **Boutique TV & Lanceur** avec installation 1 clic depuis GitHub Releases de **SmartTube**, **Jellyfin pour Android TV** et **LocalSend**, plus accès rapide aux Paramètres TV.
 
 ## 26.11.5
 

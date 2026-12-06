@@ -102,6 +102,12 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <WrapPanel Margin="0,10,0,0">
+              <Button x:Name="BtnPhoneScrcpy" Margin="0,0,8,6" ToolTip="Affiche et contrôle l'écran du smartphone en direct sur le PC (Genymobile/scrcpy)">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoCast}"/><TextBlock Text="Contrôler l'écran (scrcpy)" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+              </Button>
+              <Button x:Name="BtnPhoneScrcpyOff" Margin="0,0,8,6" ToolTip="Lance scrcpy en gardant l'écran physique du téléphone éteint pour économiser sa batterie">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoMoon}"/><TextBlock Text="scrcpy écran éteint" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+              </Button>
               <Button x:Name="BtnPhoneCaches" Margin="0,0,8,6" ToolTip="Vide les caches temporaires des applications sur tout le téléphone">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoSpark}"/><TextBlock Text="Vider les caches" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
               </Button>
@@ -136,18 +142,19 @@
 
     <!-- Espace de travail une fois connecté -->
     <StackPanel x:Name="PhoneWorkspace" Visibility="Collapsed">
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-        <RadioButton x:Name="TabPhoneDebloat" Style="{StaticResource Pill}" GroupName="PhoneTabs" Content="Débloatage &amp; Rétablissement" IsChecked="True"/>
+      <WrapPanel Margin="0,0,0,14">
+        <RadioButton x:Name="TabPhoneDebloat" Style="{StaticResource Pill}" GroupName="PhoneTabs" Content="Débloatage UAD-NG &amp; Rétablissement" IsChecked="True"/>
         <RadioButton x:Name="TabPhoneTune" Style="{StaticResource Pill}" GroupName="PhoneTabs" Content="Fluidité, DNS anti-pub &amp; ART"/>
+        <RadioButton x:Name="TabPhoneFoss" Style="{StaticResource Pill}" GroupName="PhoneTabs" Content="Apps libres &amp; Shizuku"/>
         <RadioButton x:Name="TabPhoneApps" Style="{StaticResource Pill}" GroupName="PhoneTabs" Content="Applications installées"/>
-      </StackPanel>
+      </WrapPanel>
 
       <!-- Onglet 1 : Débloatage -->
       <StackPanel x:Name="PanelPhoneDebloat">
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
             <DockPanel Margin="0,0,0,10">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                 <Button x:Name="BtnPhoneRec" Style="{StaticResource BtnGhost}" Content="Recommandés" Margin="0,0,2,0"/>
                 <Button x:Name="BtnPhoneAll" Style="{StaticResource BtnGhost}" Content="Tout" Margin="0,0,2,0"/>
                 <Button x:Name="BtnPhoneNone" Style="{StaticResource BtnGhost}" Content="Aucun" Margin="0,0,8,0"/>
@@ -159,18 +166,31 @@
                 </Button>
               </StackPanel>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="PhonePlanTitle" Text="2. Bloatwares détectés sur ce smartphone" Style="{StaticResource TxtH2}"/>
+                <TextBlock x:Name="PhonePlanTitle" Text="2. Bloatwares détectés sur ce smartphone" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
                 <TextBlock x:Name="PhonePlanSub" Style="{StaticResource TxtSmall}"/>
               </StackPanel>
             </DockPanel>
-            <TextBox x:Name="PhonePlanSearch" Tag="Filtrer par marque, nom ou paquet…" Margin="0,0,0,10"/>
+            <DockPanel Margin="0,0,0,10">
+              <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0">
+                <RadioButton x:Name="TierAll" Style="{StaticResource Pill}" GroupName="UadTier" Content="Tous niveaux" IsChecked="True"/>
+                <RadioButton x:Name="TierRec" Style="{StaticResource Pill}" GroupName="UadTier" Content="Recommandé"/>
+                <RadioButton x:Name="TierOpt" Style="{StaticResource Pill}" GroupName="UadTier" Content="Optionnel"/>
+                <RadioButton x:Name="TierAdv" Style="{StaticResource Pill}" GroupName="UadTier" Content="Avancé"/>
+              </WrapPanel>
+              <TextBox x:Name="PhonePlanSearch" Tag="Filtrer par marque, nom ou paquet…"/>
+            </DockPanel>
             <ItemsControl x:Name="PhonePlan">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Border Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource GlassBorderSoft}" BorderThickness="1" CornerRadius="11" Padding="12,8" Margin="0,0,0,5">
                     <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}">
                       <StackPanel>
-                        <TextBlock Text="{Binding Label}" Style="{StaticResource TxtBody}" FontWeight="SemiBold"/>
+                        <WrapPanel>
+                          <TextBlock Text="{Binding Label}" Style="{StaticResource TxtBody}" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                          <Border Style="{StaticResource ChipBase}" Background="{DynamicResource HoverLayer}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Tier}" Style="{StaticResource ChipText}" Foreground="{DynamicResource TextMuted}"/>
+                          </Border>
+                        </WrapPanel>
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource TxtSmall}"/>
                       </StackPanel>
                     </CheckBox>
@@ -315,7 +335,59 @@
         </Grid>
       </StackPanel>
 
-      <!-- Onglet 3 : Applications tierces -->
+      <!-- Onglet 3 : Apps libres & Shizuku (Shizuku, Canta, Obtainium, ReVanced Manager, LocalSend) -->
+      <StackPanel x:Name="PanelPhoneFoss" Visibility="Collapsed">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <DockPanel>
+            <Button x:Name="BtnPhoneStartShizuku" DockPanel.Dock="Right" Style="{StaticResource BtnPrimary}" VerticalAlignment="Center" Margin="14,0,0,0" Padding="16,9" ToolTip="Exécute sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh sur le smartphone">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoZap}"/><TextBlock Text="Démarrer Shizuku" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Activer Shizuku en 1 clic (requis par Canta)" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
+              <TextBlock Style="{StaticResource TxtSmall}" Margin="0,4,0,0" Text="Installez Shizuku + Canta ci-dessous, ouvrez Shizuku une fois sur le téléphone, puis cliquez ici pour démarrer le service Shizuku par ADB sans root."/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,12">
+              <Border DockPanel.Dock="Left" Style="{StaticResource IconBadge}" Margin="0,0,11,0">
+                <Path Style="{StaticResource Ico}" Data="{StaticResource IcoStore}" TextElement.Foreground="{DynamicResource Accent}" HorizontalAlignment="Center"/>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Applications libres Android (releases officielles GitHub)" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
+                <TextBlock Style="{StaticResource TxtSmall}" Margin="0,2,0,0" Text="OptiTech télécharge la dernière version officielle adaptée au processeur de votre smartphone (arm64 / arm32) puis l'installe via ADB."/>
+              </StackPanel>
+            </DockPanel>
+            <ItemsControl x:Name="PhoneFossList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource GlassBorderSoft}" BorderThickness="1" CornerRadius="12" Padding="14,11" Margin="0,0,0,8">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <Button Content="GitHub" Command="{Binding OpenRepo}" Style="{StaticResource BtnGhost}" Padding="10,5" Margin="0,0,6,0"/>
+                        <Button Content="Installer" Command="{Binding InstallCmd}" Style="{StaticResource BtnPrimary}" Padding="14,6"/>
+                      </StackPanel>
+                      <StackPanel VerticalAlignment="Center">
+                        <WrapPanel>
+                          <TextBlock Text="{Binding Name}" Style="{StaticResource TxtRow}" Margin="0,0,8,0"/>
+                          <Border Style="{StaticResource ChipBase}" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Hint}" Style="{StaticResource ChipText}" Foreground="{DynamicResource Accent}"/>
+                          </Border>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Desc}" Style="{StaticResource TxtSmall}" Margin="0,3,0,0"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Onglet 4 : Applications tierces -->
       <StackPanel x:Name="PanelPhoneApps" Visibility="Collapsed">
         <Border Style="{StaticResource Card}">
           <StackPanel>
@@ -325,7 +397,7 @@
               </Button>
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Applications tierces installées" Style="{StaticResource TxtH2}"/>
-                <TextBlock x:Name="PhoneAppsSub" Style="{StaticResource TxtSmall}" Text="Forcez l'arrêt d'une application qui consomme batterie ou mémoire en arrière-plan."/>
+                <TextBlock x:Name="PhoneAppsSub" Style="{StaticResource TxtSmall}" Text="Forcez l'arrêt ou désactivez (réversible) une application qui consomme batterie ou mémoire."/>
               </StackPanel>
             </DockPanel>
             <TextBox x:Name="PhoneAppsSearch" Tag="Rechercher un paquet installé…" Margin="0,0,0,10"/>
@@ -334,7 +406,10 @@
                 <DataTemplate>
                   <Border Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource GlassBorderSoft}" BorderThickness="1" CornerRadius="10" Padding="12,7" Margin="0,0,0,4">
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Command="{Binding Stop}" Content="Forcer l'arrêt" Padding="10,4"/>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                        <Button Command="{Binding Stop}" Content="Forcer l'arrêt" Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Command="{Binding Disable}" Content="Désactiver" Style="{StaticResource BtnGhost}" Padding="10,4"/>
+                      </StackPanel>
                       <TextBlock Text="{Binding Package}" Style="{StaticResource TxtBody}" VerticalAlignment="Center"/>
                     </DockPanel>
                   </Border>

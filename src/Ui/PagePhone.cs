@@ -19,10 +19,10 @@ namespace OptiTech
         readonly TextBox host, pairHost, pairCode, planSearch, appsSearch;
         readonly ComboBox found;
         readonly TextBlock status, phoneName, planTitle, planSub, disabledEmpty, animInfo, dnsInfo, appsSub, appsEmpty;
-        readonly ItemsControl facts, planList, disabledList, thirdAppsList;
+        readonly ItemsControl facts, planList, disabledList, thirdAppsList, fossList;
         readonly Button btnToWifi, btnClean, btnRestore, btnAnim1, btnAnim05, btnAnim025, btnAnim0;
-        readonly FrameworkElement panelUsb, panelWifi, pairBox, deviceCard, workspace, panelDebloat, panelTune, panelApps;
-        string adb, serial, currentAnim = "1", currentDns = "opportunistic";
+        readonly FrameworkElement panelUsb, panelWifi, pairBox, deviceCard, workspace, panelDebloat, panelTune, panelFoss, panelApps;
+        string adb, serial, currentAnim = "1", currentDns = "opportunistic", activeTier = "";
         PhoneInfo phone;
         List<TvItem> plan = new List<TvItem>();
         List<string> thirdApps = new List<string>();
@@ -36,12 +36,14 @@ namespace OptiTech
             status = F<TextBlock>("PhoneStatus"); phoneName = F<TextBlock>("PhoneName"); planTitle = F<TextBlock>("PhonePlanTitle"); planSub = F<TextBlock>("PhonePlanSub");
             disabledEmpty = F<TextBlock>("PhoneDisabledEmpty"); animInfo = F<TextBlock>("PhoneAnimInfo"); dnsInfo = F<TextBlock>("PhoneDnsInfo");
             appsSub = F<TextBlock>("PhoneAppsSub"); appsEmpty = F<TextBlock>("PhoneAppsEmpty");
-            facts = F<ItemsControl>("PhoneFacts"); planList = F<ItemsControl>("PhonePlan"); disabledList = F<ItemsControl>("PhoneDisabled"); thirdAppsList = F<ItemsControl>("PhoneThirdApps");
+            facts = F<ItemsControl>("PhoneFacts"); planList = F<ItemsControl>("PhonePlan"); disabledList = F<ItemsControl>("PhoneDisabled");
+            thirdAppsList = F<ItemsControl>("PhoneThirdApps"); fossList = F<ItemsControl>("PhoneFossList");
             btnToWifi = F<Button>("BtnPhoneToWifi"); btnClean = F<Button>("BtnPhoneClean"); btnRestore = F<Button>("BtnPhoneRestore");
             btnAnim1 = F<Button>("BtnPhoneAnim1"); btnAnim05 = F<Button>("BtnPhoneAnim05"); btnAnim025 = F<Button>("BtnPhoneAnim025"); btnAnim0 = F<Button>("BtnPhoneAnim0");
             panelUsb = F<FrameworkElement>("PanelPhoneUsb"); panelWifi = F<FrameworkElement>("PanelPhoneWifi"); pairBox = F<FrameworkElement>("PhonePairBox");
             deviceCard = F<FrameworkElement>("PhoneDeviceCard"); workspace = F<FrameworkElement>("PhoneWorkspace");
-            panelDebloat = F<FrameworkElement>("PanelPhoneDebloat"); panelTune = F<FrameworkElement>("PanelPhoneTune"); panelApps = F<FrameworkElement>("PanelPhoneApps");
+            panelDebloat = F<FrameworkElement>("PanelPhoneDebloat"); panelTune = F<FrameworkElement>("PanelPhoneTune");
+            panelFoss = F<FrameworkElement>("PanelPhoneFoss"); panelApps = F<FrameworkElement>("PanelPhoneApps");
 
             F<RadioButton>("PhoneModeUsb").Checked += delegate { panelUsb.Visibility = Visibility.Visible; panelWifi.Visibility = Visibility.Collapsed; };
             F<RadioButton>("PhoneModeWifi").Checked += delegate { panelUsb.Visibility = Visibility.Collapsed; panelWifi.Visibility = Visibility.Visible; };
@@ -54,6 +56,8 @@ namespace OptiTech
             F<Button>("BtnPhonePair").Click += delegate { Pair(); };
 
             F<Button>("BtnPhoneQuickOpt").Click += delegate { QuickOptimize(); };
+            F<Button>("BtnPhoneScrcpy").Click += delegate { LaunchScrcpy(false); };
+            F<Button>("BtnPhoneScrcpyOff").Click += delegate { LaunchScrcpy(true); };
             F<Button>("BtnPhoneCaches").Click += delegate { Caches(); };
             F<Button>("BtnPhoneKill").Click += delegate { KillBackground(); };
             F<Button>("BtnPhoneShot").Click += delegate { CaptureScreen(); };
@@ -66,6 +70,11 @@ namespace OptiTech
             btnClean.Click += delegate { Clean(); };
             btnRestore.Click += delegate { RestoreAll(); };
 
+            F<RadioButton>("TierAll").Checked += delegate { activeTier = ""; FilterPlan(); };
+            F<RadioButton>("TierRec").Checked += delegate { activeTier = PhoneOptimizer.TierRec; FilterPlan(); };
+            F<RadioButton>("TierOpt").Checked += delegate { activeTier = PhoneOptimizer.TierOpt; FilterPlan(); };
+            F<RadioButton>("TierAdv").Checked += delegate { activeTier = PhoneOptimizer.TierAdv; FilterPlan(); };
+
             btnAnim1.Click += delegate { SetAnim("1"); };
             btnAnim05.Click += delegate { SetAnim("0.5"); };
             btnAnim025.Click += delegate { SetAnim("0.25"); };
@@ -77,11 +86,24 @@ namespace OptiTech
             F<Button>("BtnPhoneDnsAuto").Click += delegate { SetDns("opportunistic", null, "Automatique"); };
             F<Button>("BtnPhoneDexOpt").Click += delegate { OptimizeApps(); };
             F<Button>("BtnPhoneApk").Click += delegate { InstallApk(); };
+            F<Button>("BtnPhoneStartShizuku").Click += delegate { StartShizuku(); };
             F<Button>("BtnPhoneAppsRefresh").Click += delegate { LoadThirdPartyApps(); };
+
+            fossList.ItemsSource = GitHubTools.PhoneFossApps().Select(a =>
+            {
+                var app = a;
+                return new AndroidFossRow
+                {
+                    Name = app.Name, Desc = app.Desc, Hint = app.Hint, Repo = app.Repo,
+                    InstallCmd = new RelayCommand(() => InstallFossApp(app)),
+                    OpenRepo = new RelayCommand(() => { try { Process.Start("https://github.com/" + app.Repo); } catch { } })
+                };
+            }).ToList();
 
             F<RadioButton>("TabPhoneDebloat").Checked += delegate { ShowTab(0); };
             F<RadioButton>("TabPhoneTune").Checked += delegate { ShowTab(1); };
-            F<RadioButton>("TabPhoneApps").Checked += delegate { ShowTab(2); if (Ready(false) && thirdApps.Count == 0) LoadThirdPartyApps(); };
+            F<RadioButton>("TabPhoneFoss").Checked += delegate { ShowTab(2); };
+            F<RadioButton>("TabPhoneApps").Checked += delegate { ShowTab(3); if (Ready(false) && thirdApps.Count == 0) LoadThirdPartyApps(); };
 
             Ui.Debounce(planSearch, 120, FilterPlan);
             Ui.Debounce(appsSearch, 120, FilterThirdApps);
@@ -93,7 +115,8 @@ namespace OptiTech
         {
             panelDebloat.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
             panelTune.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
-            panelApps.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+            panelFoss.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+            panelApps.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public override bool OnFind()
@@ -205,8 +228,8 @@ namespace OptiTech
             if (phone.BatteryText.Length > 0) f.Add(new KeyValuePair<string, string>("Batterie", phone.BatteryText));
             if (phone.StorageTotal > 0) f.Add(new KeyValuePair<string, string>("Stockage", Fmt.Size(phone.StorageFree) + " libres sur " + Fmt.Size(phone.StorageTotal)));
             if (phone.RamTotal > 0) f.Add(new KeyValuePair<string, string>("Mémoire", (phone.RamFree >= 0 ? Fmt.Size(phone.RamFree) + " dispo sur " : "") + Fmt.Size(phone.RamTotal)));
-            if (phone.Soc.Length > 0 || phone.Resolution.Length > 0)
-                f.Add(new KeyValuePair<string, string>("Matériel", string.Join("  ·  ", new[] { phone.Soc, phone.Resolution }.Where(x => x.Length > 0))));
+            if (phone.Soc.Length > 0 || phone.Resolution.Length > 0 || phone.Abi.Length > 0)
+                f.Add(new KeyValuePair<string, string>("Matériel", string.Join("  ·  ", new[] { phone.Soc, phone.Abi, phone.Resolution }.Where(x => x.Length > 0))));
             f.Add(new KeyValuePair<string, string>("Liaison", serial + (serial.Contains(":") ? " (Wi-Fi)" : " (USB)")));
             facts.ItemsSource = f;
             btnToWifi.IsEnabled = !serial.Contains(":");
@@ -241,7 +264,9 @@ namespace OptiTech
         {
             var q = (planSearch.Text ?? "").Trim();
             var cmp = StringComparison.CurrentCultureIgnoreCase;
-            var filtered = q.Length == 0 ? plan : plan.Where(i => i.Label.IndexOf(q, cmp) >= 0 || i.Package.IndexOf(q, cmp) >= 0 || (i.Note ?? "").IndexOf(q, cmp) >= 0 || i.Group.IndexOf(q, cmp) >= 0).ToList();
+            var filtered = plan.Where(i =>
+                (string.IsNullOrEmpty(activeTier) || string.Equals(i.Tier, activeTier, StringComparison.OrdinalIgnoreCase))
+                && (q.Length == 0 || i.Label.IndexOf(q, cmp) >= 0 || i.Package.IndexOf(q, cmp) >= 0 || (i.Note ?? "").IndexOf(q, cmp) >= 0 || i.Group.IndexOf(q, cmp) >= 0)).ToList();
             var cv = new ListCollectionView(filtered);
             cv.GroupDescriptions.Add(new PropertyGroupDescription("Group"));
             planList.ItemsSource = cv;
@@ -426,6 +451,55 @@ namespace OptiTech
             if (panelApps.Visibility == Visibility.Visible) LoadThirdPartyApps();
         }
 
+        async void LaunchScrcpy(bool screenOff)
+        {
+            if (!Ready()) return;
+            var exe = GitHubTools.FindPortableTool("scrcpy", "scrcpy.exe");
+            if (exe == null)
+            {
+                if (!await Shell.I.Confirm("Télécharger scrcpy (Genymobile/scrcpy) ?",
+                    "scrcpy permet d'afficher et contrôler votre smartphone en direct sur le PC (clavier, souris, copier-coller, écran éteint). Il sera téléchargé en HTTPS depuis GitHub (~6 Mo).",
+                    "Télécharger et lancer", false)) return;
+                var ok = await Shell.I.RunJob("Téléchargement de scrcpy", true, job =>
+                {
+                    exe = GitHubTools.EnsureScrcpy(job);
+                    job.Summary = "scrcpy prêt.";
+                });
+                if (!ok || exe == null) return;
+            }
+            try
+            {
+                GitHubTools.LaunchScrcpy(exe, serial, screenOff, "OptiTech — " + phone.Name);
+                Shell.I.Toast(screenOff ? "scrcpy lancé (écran du téléphone éteint)." : "Écran du smartphone ouvert dans scrcpy.");
+            }
+            catch (Exception e) { Shell.I.Toast("Impossible de lancer scrcpy : " + e.Message, "bad"); }
+        }
+
+        async void StartShizuku()
+        {
+            if (!Ready()) return;
+            await Shell.I.RunJob("Démarrage de Shizuku (RikkaApps/Shizuku)", false, job =>
+            {
+                PhoneOptimizer.StartShizuku(adb, serial, job);
+                job.Summary = "Service Shizuku démarré ! Vous pouvez maintenant ouvrir Canta sur le téléphone.";
+            });
+        }
+
+        async void InstallFossApp(AndroidRepoApp app)
+        {
+            if (!Ready()) return;
+            if (!await Shell.I.Confirm("Installer " + app.Name + " sur " + phone.Name + " ?",
+                "OptiTech télécharge la dernière release officielle depuis github.com/" + app.Repo + " (adaptée à " + (string.IsNullOrEmpty(phone.Abi) ? "votre smartphone" : phone.Abi) + ") puis l'installe via ADB.",
+                "Installer", false)) return;
+            await Shell.I.RunJob("Installation : " + app.Name, true, job =>
+            {
+                var tag = GitHubTools.InstallAndroidFromGitHub(adb, serial, app, phone.Abi, job);
+                Store.AddHistory("phone:" + phone.Id, "Téléphone : " + phone.Name, app.Name + " (" + tag + ") installé depuis GitHub");
+                job.Summary = app.Name + " (" + tag + ") installé sur " + phone.Name + ".";
+            });
+            if (panelApps.Visibility == Visibility.Visible) LoadThirdPartyApps();
+        }
+
         async void CaptureScreen()
         {
             if (!Ready()) return;
@@ -461,10 +535,31 @@ namespace OptiTech
             var shown = thirdApps.Where(p => q.Length == 0 || p.IndexOf(q, cmp) >= 0).Select(p =>
             {
                 var pkg = p;
-                return new AndroidThirdAppRow { Package = pkg, Stop = new RelayCommand(() => ForceStopApp(pkg)) };
+                return new AndroidThirdAppRow
+                {
+                    Package = pkg,
+                    Stop = new RelayCommand(() => ForceStopApp(pkg)),
+                    Disable = new RelayCommand(() => DisableThirdPartyApp(pkg))
+                };
             }).ToList();
             thirdAppsList.ItemsSource = shown;
             appsEmpty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        async void DisableThirdPartyApp(string pkg)
+        {
+            if (!Ready()) return;
+            if (PhoneOptimizer.IsProtected(pkg)) { Shell.I.Toast("Paquet protégé par sécurité : " + pkg, "warn"); return; }
+            if (!await Shell.I.Confirm("Désactiver " + pkg + " ?",
+                "L'application sera désactivée (sans perdre ses données) et ajoutée à votre liste de rétablissement en 1 clic.", "Désactiver", false)) return;
+            var item = new TvItem { Package = pkg, Label = pkg };
+            await Shell.I.RunJob("Désactivation : " + pkg, false, job =>
+            {
+                var n = PhoneOptimizer.Disable(adb, serial, phone, new[] { item }, job);
+                job.Summary = n > 0 ? pkg + " désactivé (réversible depuis l'onglet Débloatage)." : "Le téléphone a refusé de désactiver " + pkg + ".";
+            });
+            ShowDisabled();
+            LoadThirdPartyApps();
         }
 
         void ForceStopApp(string pkg)

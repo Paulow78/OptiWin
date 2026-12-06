@@ -83,6 +83,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <WrapPanel Margin="0,10,0,0">
+              <Button x:Name="BtnTvScrcpy" Margin="0,0,8,6" ToolTip="Affiche et contrôle l'écran du téléviseur en direct sur le PC via scrcpy (Genymobile/scrcpy)">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoCast}"/><TextBlock Text="Écran en direct (scrcpy)" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+              </Button>
               <Button x:Name="BtnTvCaches" Margin="0,0,8,6" ToolTip="Demande à Android de vider les caches de toutes les applications. Elles les recréent au besoin.">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoSpark}"/><TextBlock Text="Vider les caches" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
               </Button>
@@ -116,11 +119,12 @@
 
     <!-- Onglets une fois connecté -->
     <StackPanel x:Name="TvWorkspace" Visibility="Collapsed">
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+      <WrapPanel Margin="0,0,0,14">
         <RadioButton x:Name="TabTvDebloat" Style="{StaticResource Pill}" GroupName="TvTabs" Content="Débloat &amp; Rétablissement" IsChecked="True"/>
         <RadioButton x:Name="TabTvTune" Style="{StaticResource Pill}" GroupName="TvTabs" Content="Fluidité, DNS &amp; APK"/>
+        <RadioButton x:Name="TabTvStore" Style="{StaticResource Pill}" GroupName="TvTabs" Content="Boutique TV &amp; Lanceur"/>
         <RadioButton x:Name="TabTvRemote" Style="{StaticResource Pill}" GroupName="TvTabs" Content="Télécommande &amp; Applications"/>
-      </StackPanel>
+      </WrapPanel>
 
       <!-- Onglet 1 : Débloat & Rétablissement -->
       <StackPanel x:Name="PanelTvDebloat">
@@ -297,9 +301,75 @@
             </DockPanel>
           </Border>
         </Grid>
+
+        <!-- Gel des applications en cache (Shield Optimizer · Android 11+) -->
+        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+              <Button x:Name="BtnTvFreezeOn" Style="{StaticResource BtnPrimary}" Content="Activer le gel" Padding="14,7" Margin="0,0,8,0"/>
+              <Button x:Name="BtnTvFreezeOff" Content="Défaut" Padding="12,7"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Gel des applications en cache (NVIDIA Shield / Android 11+)" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="TvFreezeInfo" Style="{StaticResource TxtSmall}" Margin="0,3,0,0" Text="Empêche les applications mises en veille d'utiliser le processeur en arrière-plan. 100 % réversible."/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
       </StackPanel>
 
-      <!-- Onglet 3 : Télécommande & Applications installées -->
+      <!-- Onglet 3 : Boutique TV libre (SmartTube, Jellyfin, LocalSend) & Lanceur épuré (CleanYourTV) -->
+      <StackPanel x:Name="PanelTvStore" Visibility="Collapsed">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,12">
+              <Border DockPanel.Dock="Left" Style="{StaticResource IconBadge}" Margin="0,0,11,0">
+                <Path Style="{StaticResource Ico}" Data="{StaticResource IcoStore}" TextElement.Foreground="{DynamicResource Accent}" HorizontalAlignment="Center"/>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Boutique libre Android TV (installation directe depuis GitHub)" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
+                <TextBlock Style="{StaticResource TxtSmall}" Margin="0,2,0,0" Text="Télécharge automatiquement l'APK adapté au processeur de votre téléviseur (arm64 / arm32) depuis les releases officielles et l'installe par ADB."/>
+              </StackPanel>
+            </DockPanel>
+            <ItemsControl x:Name="TvFossList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource GlassBorderSoft}" BorderThickness="1" CornerRadius="12" Padding="14,11" Margin="0,0,0,8">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <Button Content="GitHub" Command="{Binding OpenRepo}" Style="{StaticResource BtnGhost}" Padding="10,5" Margin="0,0,6,0"/>
+                        <Button Content="Installer sur la TV" Command="{Binding InstallCmd}" Style="{StaticResource BtnPrimary}" Padding="14,6"/>
+                      </StackPanel>
+                      <StackPanel VerticalAlignment="Center">
+                        <WrapPanel>
+                          <TextBlock Text="{Binding Name}" Style="{StaticResource TxtRow}" Margin="0,0,8,0"/>
+                          <Border Style="{StaticResource ChipBase}" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Hint}" Style="{StaticResource ChipText}" Foreground="{DynamicResource Accent}"/>
+                          </Border>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Desc}" Style="{StaticResource TxtSmall}" Margin="0,3,0,0"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <DockPanel>
+            <Button x:Name="BtnTvOpenSettings" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0" Padding="14,8">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource IcoSm}" Data="{StaticResource IcoSliders}"/><TextBlock Text="Ouvrir les Paramètres TV" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Accueil sans publicité (CleanYourTV / Google TV)" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
+              <TextBlock Style="{StaticResource TxtSmall}" Margin="0,4,0,0" Text="Sur Google TV, ouvrez Paramètres › Comptes et connexion › votre compte › Mode Applications uniquement pour retirer les recommandations vidéo de l'accueil, en complément du débloat OptiTech."/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Onglet 4 : Télécommande & Applications installées -->
       <StackPanel x:Name="PanelTvRemote" Visibility="Collapsed">
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
