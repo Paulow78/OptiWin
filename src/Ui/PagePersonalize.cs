@@ -42,14 +42,14 @@ namespace OptiTech
             if (IsPortableZip)
             {
                 var p = GitHubTools.FindPortableTool(FolderName, ExeName);
-                StatusText = p != null ? "Installé (portable)" : "Portable · GitHub";
-                ActionLabel = p != null ? "Lancer" : "Installer & lancer";
+                StatusText = p != null ? "Prêt (portable)" : "Portable · GitHub";
+                ActionLabel = p != null ? "Lancer" : "Installer";
             }
             else if (IsSetupExe)
             {
                 var p = GitHubTools.FindPortableTool(FolderName, ExeName);
-                StatusText = p != null ? "Installateur prêt" : "Setup officiel · GitHub";
-                ActionLabel = p != null ? "Lancer le setup" : "Télécharger & lancer";
+                StatusText = p != null ? "Setup prêt" : "Setup officiel";
+                ActionLabel = p != null ? "Lancer" : "Télécharger";
             }
             else
             {

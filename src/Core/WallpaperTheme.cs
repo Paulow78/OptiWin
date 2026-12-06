@@ -191,9 +191,15 @@ namespace OptiTech
                 else { ah = 168; asat = 0.72; }
             }
 
-            var accent = dark ? HsvToRgb(ah, Math.Max(0.58, Math.Min(0.84, asat + 0.15)), 0.92)
-                              : HsvToRgb(ah, Math.Max(0.68, Math.Min(0.92, asat + 0.18)), 0.54);
-            var sec = dark ? HsvToRgb((ah + 34) % 360.0, Math.Max(0.58, Math.Min(0.82, asat + 0.1)), 0.96)
+            // Les teintes bleu profond / indigo (210°-290°) ont une luminance perçue plus faible : on éclaircit leur valeur en mode sombre pour garder un contraste impeccable.
+            var coolBand = ah >= 205 && ah <= 295;
+            var darkSat = coolBand ? Math.Max(0.46, Math.Min(0.66, asat)) : Math.Max(0.56, Math.Min(0.80, asat + 0.12));
+            var darkVal = coolBand ? 0.99 : 0.94;
+            var accent = dark ? HsvToRgb(ah, darkSat, darkVal)
+                              : HsvToRgb(ah, Math.Max(0.66, Math.Min(0.90, asat + 0.16)), 0.54);
+            var secHue = (ah + 34) % 360.0;
+            var secCool = secHue >= 205 && secHue <= 295;
+            var sec = dark ? HsvToRgb(secHue, secCool ? Math.Max(0.46, Math.Min(0.66, asat)) : Math.Max(0.56, Math.Min(0.80, asat + 0.08)), secCool ? 0.99 : 0.96)
                            : HsvToRgb((ah + 32) % 360.0, Math.Max(0.65, Math.Min(0.88, asat + 0.1)), 0.62);
 
             return new WallpaperPalette

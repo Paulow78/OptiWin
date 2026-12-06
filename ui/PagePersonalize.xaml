@@ -40,12 +40,12 @@
                 <Button x:Name="BtnGlassLight" Style="{StaticResource BtnGhost}" Padding="11,6"/>
               </StackPanel>
               <StackPanel VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="Verre liquide adaptatif au fond d'écran" Style="{StaticResource TxtH2}" TextWrapping="Wrap"/>
-                  <Border Style="{StaticResource ChipBase}" Background="{DynamicResource AccentSoft}" Margin="10,0,0,0" VerticalAlignment="Center">
+                <WrapPanel>
+                  <TextBlock Text="Verre liquide adaptatif au fond d'écran" Style="{StaticResource TxtH2}" TextWrapping="Wrap" Margin="0,0,10,2"/>
+                  <Border Style="{StaticResource ChipBase}" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center" Margin="0,0,0,2">
                     <TextBlock x:Name="GlassSource" Text="Fond d'écran" Style="{StaticResource ChipText}" Foreground="{DynamicResource Accent}"/>
                   </Border>
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock Style="{StaticResource TxtSmall}" Margin="0,3,0,0" Text="OptiTech analyse votre fond d'écran Windows actif pour teinter ses reflets, ses halos et ses accents sans alourdir le GPU."/>
               </StackPanel>
             </DockPanel>
@@ -212,10 +212,10 @@
           <!-- Étape 1 -->
           <Border Style="{StaticResource Card}" Margin="0,0,12,12">
             <DockPanel>
-              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,14,0,0">
-                <Button x:Name="BtnWizDebloat" Style="{StaticResource BtnPrimary}" Content="Appliquer le nettoyage IA &amp; pubs" Padding="14,7" Margin="0,0,8,0"/>
-                <Button x:Name="BtnWizApps" Content="Retirer les apps" Padding="12,7"/>
-              </StackPanel>
+              <WrapPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                <Button x:Name="BtnWizDebloat" Style="{StaticResource BtnPrimary}" Content="Nettoyer IA &amp; pubs" Padding="14,7" Margin="0,0,8,4"/>
+                <Button x:Name="BtnWizApps" Content="Retirer les apps" Padding="12,7" Margin="0,0,0,4"/>
+              </WrapPanel>
               <StackPanel>
                 <Border Style="{StaticResource ChipBase}" Background="{DynamicResource AccentSoft}" HorizontalAlignment="Left" Margin="0,0,0,8">
                   <TextBlock Text="ÉTAPE 1 · WIN11DEBLOAT" Style="{StaticResource ChipText}" Foreground="{DynamicResource Accent}"/>
