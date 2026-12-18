@@ -377,6 +377,10 @@ fn dispatch(
                 .filter(|t| t.is_supported())
                 .map(|t| t.to_dto())
                 .collect();
+            let applied_map: HashMap<&str, bool> = tweaks
+                .iter()
+                .map(|d| (d.id.as_str(), d.is_applied))
+                .collect();
             let profiles: Vec<Value> = [
                 (Prof::OLD_PC, "Vieux PC", "Allège effets, services et tâches de fond"),
                 (Prof::FRESH, "Fraîchement installé", "Retire pub, Bing, Copilot et nuisances"),
@@ -387,7 +391,10 @@ fn dispatch(
             .iter()
             .map(|(prof, name, desc)| {
                 let list = TweakCatalog::for_profile(*prof);
-                let todo = list.iter().filter(|t| !t.is_applied()).count();
+                let todo = list
+                    .iter()
+                    .filter(|t| !applied_map.get(t.id).copied().unwrap_or(false))
+                    .count();
                 json!({
                     "key": prof.key(),
                     "name": name,

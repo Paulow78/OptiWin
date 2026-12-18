@@ -473,14 +473,88 @@ fn active_power_scheme() -> String {
     .to_ascii_lowercase()
 }
 
-fn task_query_enabled(path: &str) -> Option<bool> {
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        None
+#[cfg(windows)]
+mod task_cache {
+    use super::*;
+    use std::collections::HashSet;
+    use std::sync::{LazyLock, Mutex};
+    use std::time::{Duration, Instant};
+
+    struct Cache {
+        at: Option<Instant>,
+        map: HashMap<String, Option<bool>>,
     }
-    #[cfg(windows)]
-    {
+
+    static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(|| {
+        Mutex::new(Cache {
+            at: None,
+            map: HashMap::new(),
+        })
+    });
+    static LOAD_LOCK: Mutex<()> = Mutex::new(());
+
+    fn ensure_loaded() {
+        let is_fresh = || {
+            CACHE
+                .lock()
+                .map(|c| {
+                    c.at.map(|t| t.elapsed() <= Duration::from_secs(30))
+                        .unwrap_or(false)
+                })
+                .unwrap_or(false)
+        };
+        if is_fresh() {
+            return;
+        }
+        let _guard = LOAD_LOCK.lock().ok();
+        if is_fresh() {
+            return;
+        }
+        let mut seen = HashSet::new();
+        let mut paths = Vec::new();
+        for tw in crate::core::tweak_catalog::TweakCatalog::all() {
+            for op in &tw.ops {
+                if let TweakOp::Task { path } = op {
+                    let key = path.to_ascii_lowercase();
+                    if seen.insert(key) {
+                        paths.push(path.as_str());
+                    }
+                }
+            }
+        }
+        let mut fresh = HashMap::new();
+        if !paths.is_empty() {
+            let quoted: Vec<String> = paths.iter().map(|p| Ps::quote(p)).collect();
+            let script = format!(
+                "$s=New-Object -ComObject Schedule.Service;$s.Connect();@({})|%{{$p=$_;$i=$p.LastIndexOf('\\');try{{$t=$s.GetFolder($p.Substring(0,$i)).GetTask($p.Substring($i+1));if($t.Enabled){{\"$p=1\"}}else{{\"$p=0\"}}}}catch{{\"$p=M\"}}}}",
+                quoted.join(",")
+            );
+            let out = Ps::run_quick(&script);
+            for line in out.lines() {
+                if let Some((k, v)) = line.trim().rsplit_once('=') {
+                    let val = match v {
+                        "1" => Some(true),
+                        "0" => Some(false),
+                        _ => None,
+                    };
+                    fresh.insert(k.to_ascii_lowercase(), val);
+                }
+            }
+        }
+        if let Ok(mut c) = CACHE.lock() {
+            c.map = fresh;
+            c.at = Some(Instant::now());
+        }
+    }
+
+    pub fn query(path: &str) -> Option<bool> {
+        ensure_loaded();
+        let key = path.to_ascii_lowercase();
+        if let Ok(c) = CACHE.lock() {
+            if let Some(&v) = c.map.get(&key) {
+                return v;
+            }
+        }
         let idx = path.rfind('\\')?;
         let folder = &path[..idx];
         let name = &path[idx + 1..];
@@ -490,11 +564,33 @@ fn task_query_enabled(path: &str) -> Option<bool> {
             Ps::quote(name)
         );
         let out = Ps::run_quick(&script);
-        match out.trim() {
+        let res = match out.trim() {
             "1" => Some(true),
             "0" => Some(false),
             _ => None,
+        };
+        if let Ok(mut c) = CACHE.lock() {
+            c.map.insert(key, res);
         }
+        res
+    }
+
+    pub fn update(path: &str, enabled: bool) {
+        if let Ok(mut c) = CACHE.lock() {
+            c.map.insert(path.to_ascii_lowercase(), Some(enabled));
+        }
+    }
+}
+
+fn task_query_enabled(path: &str) -> Option<bool> {
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+    #[cfg(windows)]
+    {
+        task_cache::query(path)
     }
 }
 
@@ -520,6 +616,7 @@ fn task_set_enabled(path: &str, enable: bool) -> Result<(), String> {
         );
         let (out, err) = Ps::run(&script, &CancelToken::new());
         if out.contains("OK") {
+            task_cache::update(path, enable);
             Ok(())
         } else {
             Err(if err.is_empty() {

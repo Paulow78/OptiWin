@@ -721,8 +721,9 @@ select option { background: #101624; color: #F2F6FC; }
   100% { transform: translateX(320%); }
 }
 
-.bar-mini { width: 110px; height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); overflow: hidden; flex-shrink: 0; }
+.bar-mini { width: 76px; height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); overflow: hidden; flex-shrink: 0; }
 .bar-mini > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; }
+.truncate { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ─── Tableaux ─── */
 .table-wrap { overflow-x: auto; }

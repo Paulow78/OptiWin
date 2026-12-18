@@ -899,11 +899,14 @@ App.pages.diagnostic = async function (root) {
           <div class="item-list mt-8">
             ${data.processes.map((p) => `
               <div class="item-row">
-                <div class="item-main">
-                  <div class="item-title">${esc(p.name)} <span class="muted small">${esc(p.count_text)}</span></div>
+                <div class="item-main" style="overflow:hidden">
+                  <div class="item-title" style="flex-wrap:nowrap">
+                    <span class="truncate" title="${esc(p.name)}">${esc(p.name)}</span>
+                    ${p.count_text ? `<span class="muted small" style="flex-shrink:0">${esc(p.count_text)}</span>` : ''}
+                  </div>
                 </div>
                 <div class="bar-mini"><div style="width:${Math.min(100, p.share)}%"></div></div>
-                <span class="mono">${esc(p.mem_text)}</span>
+                <span class="mono" style="flex-shrink:0">${esc(p.mem_text)}</span>
                 ${p.can_reveal ? `<button class="btn btn-sm btn-ghost" data-rev="${esc(p.exe_path)}">${ico('folder')}</button>` : ''}
               </div>
             `).join('') || '<p class="muted">Aucun processus lu.</p>'}
