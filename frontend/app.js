@@ -98,6 +98,8 @@ const App = {
   tweaksCache: [],
   cpuSeries: Array(24).fill(0),
   ramSeries: Array(24).fill(0),
+  metersSeeded: false,
+  navSeq: 0,
   meterTimer: null,
   activeJobId: null,
   tvSession: null,
@@ -450,6 +452,7 @@ function renderPalette(q) {
 
 // ─── Routeur ───
 async function navigate(page, subTab = 0, searchHint = '') {
+  const seq = ++App.navSeq;
   App.page = page;
   App.subTab = subTab;
   document.querySelectorAll('.nav-item').forEach((b) => {
@@ -459,68 +462,78 @@ async function navigate(page, subTab = 0, searchHint = '') {
     clearInterval(App.meterTimer);
     App.meterTimer = null;
   }
-  const root = document.getElementById('page-root');
-  root.scrollTop = 0;
+  const pageRoot = document.getElementById('page-root');
+  pageRoot.scrollTop = 0;
+  const mount = document.createElement('div');
+  mount.className = 'page-mount';
+  pageRoot.replaceChildren(mount);
   const renderer = App.pages[page];
   if (renderer) {
-    await renderer(root, subTab, searchHint);
-    hydrateIcons(root);
+    try {
+      await renderer(mount, subTab, searchHint);
+    } catch (e) {
+      if (mount.isConnected && seq === App.navSeq) {
+        mount.innerHTML = `<div class="glass-card"><h3>Erreur de chargement</h3><p class="muted">${esc(e.message || e)}</p></div>`;
+      }
+      return;
+    }
+    if (mount.isConnected && seq === App.navSeq) {
+      hydrateIcons(mount);
+    }
   }
 }
 
 // ─── Harness captures d'écran (--screenshot) ───
-window.__shot = async function (action, tab = 0) {
-  // Ferme toute modale précédente
-  ['modal-palette', 'modal-plan', 'modal-confirm', 'modal-job'].forEach((id) =>
-    document.getElementById(id).classList.add('hidden')
-  );
-  document.getElementById('toast').classList.add('hidden');
+window.__shot = async function (action, tab = 0, stepIdx = -1) {
+  try {
+    // Ferme toute modale précédente
+    ['modal-palette', 'modal-plan', 'modal-confirm', 'modal-job'].forEach((id) =>
+      document.getElementById(id).classList.add('hidden')
+    );
+    document.getElementById('toast').classList.add('hidden');
 
-  if (action === 'palette') {
-    openPalette();
-    return;
+    if (action === 'palette') {
+      openPalette();
+    } else if (action === 'plan_oldpc') {
+      await openProfilePlan('oldpc');
+    } else if (action === 'demo_job_running') {
+      openJobModal('Optimisation du PC');
+      applyJobEvent({ kind: 'status', text: 'Application des réglages système…' });
+      document.getElementById('job-bar').style.width = '58%';
+      document.getElementById('job-pct').textContent = '58 %';
+      document.getElementById('job-detail').textContent = '4 sur 7';
+      document.getElementById('job-log').textContent =
+        '› Création d\'un point de restauration\nPoint de restauration créé.\n› Réduire la télémétrie au minimum\n› Masquer Copilot\n› Retirer Bing de la recherche Windows';
+    } else if (action === 'demo_job_ok') {
+      openJobModal('Contrôle d\'une tâche');
+      document.getElementById('job-log').textContent = '› Étape de contrôle\nLigne de journal';
+      handleJobDone({ job_id: 0, ok: true, summary: 'Tâche terminée sans erreur.' });
+    } else if (action === 'demo_job_fail') {
+      openJobModal('Contrôle d\'un échec');
+      document.getElementById('job-log').textContent = '› Étape de contrôle';
+      handleJobDone({ job_id: 0, ok: false, error: 'Erreur simulée pour le contrôle.' });
+    } else if (action === 'demo_confirm') {
+      confirmModal({
+        title: 'Effacer SanDisk Ultra ?',
+        body: 'Tout le contenu de ce périphérique de 28,6 Go sera définitivement effacé.',
+        okLabel: 'Effacer et créer la clé',
+        danger: true,
+        typeWord: 'EFFACER',
+      });
+    } else if (action === 'demo_toast') {
+      toast('Appliqué : exemple de message.', 'ok');
+    } else {
+      await navigate(action, tab);
+    }
+  } finally {
+    if (stepIdx >= 0) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          setTimeout(() => window.ipc.postMessage(`__SHOT_READY__:${stepIdx}`), 180)
+        )
+      );
+    }
   }
-  if (action === 'plan_oldpc') {
-    await openProfilePlan('oldpc');
-    return;
-  }
-  if (action === 'demo_job_running') {
-    openJobModal('Optimisation du PC');
-    applyJobEvent({ kind: 'status', text: 'Application des réglages système…' });
-    document.getElementById('job-bar').style.width = '58%';
-    document.getElementById('job-pct').textContent = '58 %';
-    document.getElementById('job-detail').textContent = '4 sur 7';
-    document.getElementById('job-log').textContent =
-      '› Création d\'un point de restauration\nPoint de restauration créé.\n› Réduire la télémétrie au minimum\n› Masquer Copilot\n› Retirer Bing de la recherche Windows';
-    return;
-  }
-  if (action === 'demo_job_ok') {
-    openJobModal('Contrôle d\'une tâche');
-    document.getElementById('job-log').textContent = '› Étape de contrôle\nLigne de journal';
-    handleJobDone({ job_id: 0, ok: true, summary: 'Tâche terminée sans erreur.' });
-    return;
-  }
-  if (action === 'demo_job_fail') {
-    openJobModal('Contrôle d\'un échec');
-    document.getElementById('job-log').textContent = '› Étape de contrôle';
-    handleJobDone({ job_id: 0, ok: false, error: 'Erreur simulée pour le contrôle.' });
-    return;
-  }
-  if (action === 'demo_confirm') {
-    confirmModal({
-      title: 'Effacer SanDisk Ultra ?',
-      body: 'Tout le contenu de ce périphérique de 28,6 Go sera définitivement effacé.',
-      okLabel: 'Effacer et créer la clé',
-      danger: true,
-      typeWord: 'EFFACER',
-    });
-    return;
-  }
-  if (action === 'demo_toast') {
-    toast('Appliqué : exemple de message.', 'ok');
-    return;
-  }
-  await navigate(action, tab);
 };
 
 // ─── Initialisation au démarrage ───

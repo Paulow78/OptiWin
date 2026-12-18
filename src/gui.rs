@@ -55,42 +55,42 @@ mod win_gui {
 
     struct ShotStep {
         name: &'static str,
-        js: &'static str,
-        wait_ms: u64,
+        action: &'static str,
+        tab: u8,
     }
 
     const SHOT_STEPS: &[ShotStep] = &[
-        ShotStep { name: "1-accueil", js: "window.__shot('home')", wait_ms: 1800 },
-        ShotStep { name: "1b-palette", js: "window.__shot('palette')", wait_ms: 450 },
-        ShotStep { name: "2-optimiser", js: "window.__shot('optimize')", wait_ms: 700 },
-        ShotStep { name: "2b-plan", js: "window.__shot('plan_oldpc')", wait_ms: 450 },
-        ShotStep { name: "2c-personnalisation", js: "window.__shot('personalize', 0)", wait_ms: 600 },
-        ShotStep { name: "2d-modules", js: "window.__shot('personalize', 1)", wait_ms: 450 },
-        ShotStep { name: "2e-assistant", js: "window.__shot('personalize', 2)", wait_ms: 450 },
-        ShotStep { name: "3-nettoyer", js: "window.__shot('clean', 0)", wait_ms: 700 },
-        ShotStep { name: "3b-auto", js: "window.__shot('clean', 2)", wait_ms: 450 },
-        ShotStep { name: "3c-doublons", js: "window.__shot('clean', 3)", wait_ms: 450 },
-        ShotStep { name: "4-demarrage", js: "window.__shot('startup')", wait_ms: 650 },
-        ShotStep { name: "5-applications", js: "window.__shot('apps', 0)", wait_ms: 700 },
-        ShotStep { name: "5e-apps-search", js: "window.__shot('apps', 3)", wait_ms: 450 },
-        ShotStep { name: "5c-televiseur", js: "window.__shot('tv')", wait_ms: 500 },
-        ShotStep { name: "5d-telephone", js: "window.__shot('phone')", wait_ms: 500 },
-        ShotStep { name: "5b-reinstaller", js: "window.__shot('reinstall')", wait_ms: 450 },
-        ShotStep { name: "6-usb", js: "window.__shot('usb', 0)", wait_ms: 600 },
-        ShotStep { name: "6b-iso", js: "window.__shot('usb', 1)", wait_ms: 350 },
-        ShotStep { name: "6c-iso-perso", js: "window.__shot('usb', 2)", wait_ms: 350 },
-        ShotStep { name: "6g-multiboot", js: "window.__shot('usb', 3)", wait_ms: 350 },
-        ShotStep { name: "6d-telecharger", js: "window.__shot('usb', 4)", wait_ms: 350 },
-        ShotStep { name: "6e-verifier", js: "window.__shot('usb', 5)", wait_ms: 350 },
-        ShotStep { name: "6i-linux-hop", js: "window.__shot('usb', 6)", wait_ms: 400 },
-        ShotStep { name: "6h-diagnostic", js: "window.__shot('diagnostic')", wait_ms: 1200 },
-        ShotStep { name: "6f-tache", js: "window.__shot('demo_job_running')", wait_ms: 400 },
-        ShotStep { name: "7-outils", js: "window.__shot('tools')", wait_ms: 700 },
-        ShotStep { name: "8-historique", js: "window.__shot('history')", wait_ms: 500 },
-        ShotStep { name: "9a-tache-reussie", js: "window.__shot('demo_job_ok')", wait_ms: 400 },
-        ShotStep { name: "9b-tache-echec", js: "window.__shot('demo_job_fail')", wait_ms: 400 },
-        ShotStep { name: "9c-confirmation", js: "window.__shot('demo_confirm')", wait_ms: 400 },
-        ShotStep { name: "9d-message", js: "window.__shot('demo_toast')", wait_ms: 400 },
+        ShotStep { name: "1-accueil", action: "home", tab: 0 },
+        ShotStep { name: "1b-palette", action: "palette", tab: 0 },
+        ShotStep { name: "2-optimiser", action: "optimize", tab: 0 },
+        ShotStep { name: "2b-plan", action: "plan_oldpc", tab: 0 },
+        ShotStep { name: "2c-personnalisation", action: "personalize", tab: 0 },
+        ShotStep { name: "2d-modules", action: "personalize", tab: 1 },
+        ShotStep { name: "2e-assistant", action: "personalize", tab: 2 },
+        ShotStep { name: "3-nettoyer", action: "clean", tab: 0 },
+        ShotStep { name: "3b-auto", action: "clean", tab: 2 },
+        ShotStep { name: "3c-doublons", action: "clean", tab: 3 },
+        ShotStep { name: "4-demarrage", action: "startup", tab: 0 },
+        ShotStep { name: "5-applications", action: "apps", tab: 0 },
+        ShotStep { name: "5e-apps-search", action: "apps", tab: 3 },
+        ShotStep { name: "5c-televiseur", action: "tv", tab: 0 },
+        ShotStep { name: "5d-telephone", action: "phone", tab: 0 },
+        ShotStep { name: "5b-reinstaller", action: "reinstall", tab: 0 },
+        ShotStep { name: "6-usb", action: "usb", tab: 0 },
+        ShotStep { name: "6b-iso", action: "usb", tab: 1 },
+        ShotStep { name: "6c-iso-perso", action: "usb", tab: 2 },
+        ShotStep { name: "6g-multiboot", action: "usb", tab: 3 },
+        ShotStep { name: "6d-telecharger", action: "usb", tab: 4 },
+        ShotStep { name: "6e-verifier", action: "usb", tab: 5 },
+        ShotStep { name: "6i-linux-hop", action: "usb", tab: 6 },
+        ShotStep { name: "6h-diagnostic", action: "diagnostic", tab: 0 },
+        ShotStep { name: "6f-tache", action: "demo_job_running", tab: 0 },
+        ShotStep { name: "7-outils", action: "tools", tab: 0 },
+        ShotStep { name: "8-historique", action: "history", tab: 0 },
+        ShotStep { name: "9a-tache-reussie", action: "demo_job_ok", tab: 0 },
+        ShotStep { name: "9b-tache-echec", action: "demo_job_fail", tab: 0 },
+        ShotStep { name: "9c-confirmation", action: "demo_confirm", tab: 0 },
+        ShotStep { name: "9d-message", action: "demo_toast", tab: 0 },
     ];
 
     pub fn run(
@@ -205,6 +205,14 @@ mod win_gui {
                     }
                     return;
                 }
+                if let Some(rest) = body.strip_prefix("__SHOT_READY__:") {
+                    if is_shot_flag {
+                        if let Ok(idx) = rest.parse::<usize>() {
+                            let _ = shot_proxy.send_event(UserEvent::CaptureScreenshot(idx));
+                        }
+                    }
+                    return;
+                }
                 ipc::handle_message(body, ipc_emit.clone(), ipc_theme.clone());
             })
             .with_background_color((6, 9, 18, 255))
@@ -220,6 +228,7 @@ mod win_gui {
 
         let shot_dir_path = screenshot_dir.map(PathBuf::from);
         let loop_proxy = proxy.clone();
+        let mut next_capture_idx: usize = 0;
 
         event_loop.run(move |event, _, control_flow| {
             *control_flow = ControlFlow::Wait;
@@ -240,15 +249,21 @@ mod win_gui {
                         return;
                     }
                     let step = &SHOT_STEPS[idx];
-                    let _ = webview.evaluate_script(step.js);
+                    let js = format!("window.__shot('{}', {}, {});", step.action, step.tab, idx);
+                    let _ = webview.evaluate_script(&js);
+                    // Filet de sécurité de 12 s si une page tarde à répondre
                     let p = loop_proxy.clone();
-                    let wait = step.wait_ms;
                     std::thread::spawn(move || {
-                        std::thread::sleep(Duration::from_millis(wait));
+                        std::thread::sleep(Duration::from_secs(12));
                         let _ = p.send_event(UserEvent::CaptureScreenshot(idx));
                     });
                 }
                 Event::UserEvent(UserEvent::CaptureScreenshot(idx)) => {
+                    // Ignore les doublons (ex. filet de sécurité arrivé après __SHOT_READY__)
+                    if idx != next_capture_idx {
+                        return;
+                    }
+                    next_capture_idx = idx + 1;
                     if let (Some(dir), Some(step)) = (&shot_dir_path, SHOT_STEPS.get(idx)) {
                         let out_file = dir.join(format!("{}.png", step.name));
                         let p = loop_proxy.clone();
@@ -263,9 +278,6 @@ mod win_gui {
                     }
                 }
                 Event::UserEvent(UserEvent::FinishScreenshots) => {
-                    if let Some(dir) = &shot_dir_path {
-                        let _ = dir;
-                    }
                     let _ = fs::remove_dir_all(Paths::data());
                     *control_flow = ControlFlow::Exit;
                 }

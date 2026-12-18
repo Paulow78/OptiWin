@@ -204,10 +204,16 @@ App.pages.home = async function (root) {
   const pollMeters = async () => {
     try {
       const m = await api('live_meters');
-      App.cpuSeries.push(m.cpu);
-      if (App.cpuSeries.length > 24) App.cpuSeries.shift();
-      App.ramSeries.push(m.ram_pct);
-      if (App.ramSeries.length > 24) App.ramSeries.shift();
+      if (!App.metersSeeded) {
+        App.cpuSeries = Array(24).fill(m.cpu);
+        App.ramSeries = Array(24).fill(m.ram_pct);
+        App.metersSeeded = true;
+      } else {
+        App.cpuSeries.push(m.cpu);
+        if (App.cpuSeries.length > 24) App.cpuSeries.shift();
+        App.ramSeries.push(m.ram_pct);
+        if (App.ramSeries.length > 24) App.ramSeries.shift();
+      }
       const cv = document.getElementById('m-cpu-val');
       if (!cv) return;
       cv.textContent = `${Math.round(m.cpu)} %`;
@@ -218,7 +224,7 @@ App.pages.home = async function (root) {
       document.getElementById('m-ram-spark').innerHTML = renderSparklineSvg(App.ramSeries, '--accent2');
     } catch {}
   };
-  pollMeters();
+  await pollMeters();
   App.meterTimer = setInterval(pollMeters, 2000);
 };
 
