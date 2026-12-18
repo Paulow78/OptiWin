@@ -51,14 +51,26 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
+## Bibliothèques Rust intégrées
+
+L'exécutable natif Rust s'appuie sur les bibliothèques open-source suivantes (licences MIT / Apache-2.0) :
+
+- **tao** & **wry** (Tauri Programme within The Commons Conservancy — Apache-2.0 / MIT) : fenêtrage natif et intégration WebView2 ;
+- **windows** & **windows-core** (Microsoft — MIT / Apache-2.0) et **webview2-com** (MIT) : liaisons Win32 et WebView2 ;
+- **rfd** (MIT) : boîtes de dialogue natives Windows ;
+- **serde** / **serde_json**, **sha2** / **sha1** / **hex**, **regex**, **chrono**, **zip**, **ureq**, **image**, **base64**, **roxmltree**, **url**, **http** et **winresource** (MIT / Apache-2.0).
+
 ## Logiciels récupérés à la demande
 
-OptiTech n'embarque aucun de ces logiciels. Il les télécharge seulement quand vous le lui demandez, depuis leurs sources officielles, via winget :
+OptiTech n'embarque aucun de ces logiciels. Il les télécharge uniquement à la demande, en HTTPS depuis leurs sources officielles (GitHub Releases, `dl.google.com`, `winget`) :
 
-- **Ventoy** (licence GPL-3.0), pour les clés multiboot ;
-- **Android SDK Platform-Tools** de Google (adb), pour dialoguer avec un téléviseur Android TV ;
-- les logiciels proposés dans la page Applications, chacun sous sa propre licence.
+- **Ventoy** (GPL-3.0), pour les clés multiboot ;
+- **Android SDK Platform-Tools** de Google (`adb`), pour dialoguer avec un téléviseur Android TV ou un smartphone Android ;
+- **scrcpy** (Apache-2.0), **Hop**, **PowerToys**, **TranslucentTB**, **Windhawk**, **ExplorerPatcher**, **BatteryHub**, **UniGetUI**, **Flyoobe**, **LocalSend**, **Shizuku**, **Canta**, **Obtainium**, **ReVanced Manager**, **SmartTube**, **Jellyfin for Android TV** et les logiciels du catalogue `winget`, chacun sous sa propre licence.
 
 ## Inspiration
 
-L'optimiseur de téléviseur reprend la démarche de **Clean Your TV** (licence MIT) et de son application communautaire : désactiver sans désinstaller, garder une liste pour tout rétablir, et ne jamais toucher à la diffusion, aux mises à jour ni aux entrées HDMI. Aucun code n'en est repris. Certains noms de paquets Xiaomi du catalogue proviennent de ses listes publiques.
+- **Clean Your TV** (MIT) et **Shield Optimizer** : démarche de désactivation réversible sur Android TV / NVIDIA Shield TV ;
+- **Universal Android Debloater Next Generation (UAD-NG)** (GPL-3.0) : classification des niveaux de risque pour smartphones Android ;
+- **Win11Debloat**, **WinUtil**, **Flyoobe** et **Wireless-Device-Battery-Monitor** : catalogues de réglages réversibles, parcours post-installation et suivi de batterie sans fil.
+

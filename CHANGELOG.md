@@ -1,6 +1,21 @@
 # Journal des versions
 
-Le numéro de version suit la date : `26.12.1` est la première version publiée en décembre 2026. Jusqu'à la 26.11.1, l'application s'appelait OptiWin.
+Le numéro de version suit la date : `26.12.2` est la deuxième version publiée en décembre 2026. Jusqu'à la 26.11.1, l'application s'appelait OptiWin.
+
+## 26.12.2
+
+### Réécriture complète en Rust natif & Interface Liquid Glass (WebView2)
+
+- **Cœur 100 % Rust natif** : l'intégralité de la logique système (registre 64 bits `KEY_WOW64_64KEY`, appels Win32 `cfgmgr32` / `XInput` / `Toolhelp32` / `Shell32`, disque brut `IOCTL` / `DeviceIoControl`, hachage SHA-256/SHA-1, requêtes DNS UDP natives, client HTTP/TLS `ureq`, ADB multi-threadé, analyse d'images et extraction de palette fond d'écran) a été réécrite en **Rust** sans dépendance à .NET Framework ni C#.
+- **Nouvelle interface « Apple Liquid Glass » embarquée (`tao` + `wry` / WebView2)** : rendu matériel à véritable flou vitré (`backdrop-filter: blur(28px) saturate(165%)`), fond d'écran Windows flouté avec 5 halos chromatiques dynamiques adaptés en temps réel, thèmes sombre et clair, mode léger instantané et zéro fichier externe (tout le frontend HTML/CSS/JS et les ressources sont embarqués dans un unique `OptiTech.exe` portable).
+- **Parité fonctionnelle complète (13 pages)** :
+  - **Accueil** & **Diagnostic** : score de santé, mesures CPU/RAM en direct, moniteur natif de batteries sans fil Bluetooth (`cfgmgr32`) et manettes Xbox (`XInput`), top processus, réseau actif, journaux d'arrêts imprévus (Kernel-Power 41 / BugCheck 1001) et santé SMART des disques.
+  - **Optimiser** (81 réglages réversibles, 5 profils, protection UCPD et rollback atomique) & **Personnalisation** (préréglages Zen / Dev / Classique, glassmorphisme adaptatif, 8 modules Windows open-source en 1 clic, assistant post-installation en 4 étapes).
+  - **Nettoyer** (15 catégories, analyseur d'espace, gros fichiers > 50 Mo, automatisation planifiée personnalisable et détecteur de doublons SHA-256 en 3 passes), **Démarrage** (`StartupApproved`) et **Applications** (65 modèles Win11Debloat, 58 logiciels, 4 packs rapides, recherche `winget` en direct et mises à jour groupées).
+  - **Téléviseur** (87 paquets Shield Optimizer & CleanYourTV, Boutique TV libre SmartTube/Jellyfin/LocalSend, `scrcpy`, gel des apps en cache, DNS privé, ART/DEX, télécommande) & **Téléphone** (147 paquets UAD-NG par niveaux, USB/Wi-Fi/appairage Android 11+, démarrage Shizuku 1 clic, Apps libres, `scrcpy` normal ou écran éteint).
+  - **Réinstaller** (export/import de profil PC), **USB et ISO** (UEFI/BIOS, GPT, image brute vérifiée SHA-256, ISO personnalisée/allégée, Ventoy multiboot, téléchargement Microsoft ESD vérifié SHA-1, kit de secours et **Hop** Linux sans clé USB), **Outils** (18 outils de maintenance, plans d'alimentation, test DNS UDP, compatibilité Windows 11) et **Historique** (annulation unitaire ou complète, journal filtrable/exportable).
+- **Migration transparente** : compatibilité totale avec le format `state.json` de la v26.12.1 (réglages, sauvegardes, historique et planification conservés automatiquement).
+- **Compilation & tests** : nouveau workflow `cargo build --release` (`build.ps1`), auto-tests unifiés exécutables via `cargo test` et `OptiTech.exe --selftest`, et captures automatiques sombres/claires via WebView2.
 
 ## 26.12.1
 

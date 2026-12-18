@@ -1,7 +1,10 @@
 # L'exécutable est publié dans les « Releases » GitHub, pas dans le code.
 dist/
+target/
 # Captures de travail locales : celles du site sont dans docs/img.
 apercu/
+captures/
+selftest.log
 *.rsp
 .claude/
 Thumbs.db

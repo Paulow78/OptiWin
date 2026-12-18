@@ -15,6 +15,6 @@ Empreinte attendue : `{{SHA256}}`
 {{CHANGES}}
 
 ## Provenance
-Cet exécutable a été compilé et auto-testé par GitHub Actions à partir du tag `v{{VERSION}}`, avec le compilateur C# fourni avec Windows (`build.ps1`) : vous pouvez le reproduire à l'identique depuis le code source.
+Cet exécutable a été compilé en Rust natif et auto-testé par GitHub Actions à partir du tag `v{{VERSION}}` (`build.ps1` / `cargo build --release`) : vous pouvez le reproduire depuis le code source.
 
 Logiciel fourni tel quel, sans garantie : sauvegardez vos données avant de modifier votre système ou d'effacer une clé USB.

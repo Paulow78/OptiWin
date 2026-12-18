@@ -1,5 +1,5 @@
-# Compile OptiTech sur un Windows de GitHub avec le compilateur C# fourni avec Windows (build.ps1),
-# lance les auto-tests, puis publie la release quand un tag « vAA.MM.N » est poussé.
+# Compile OptiTech en Rust natif sur un Windows de GitHub (build.ps1 / cargo build --release),
+# lance les tests unitaires et auto-tests, puis publie la release quand un tag « vAA.MM.N » est poussé.
 # Si les auto-tests échouent, la release est créée en brouillon : rien n'est publié sans un regard humain.
 name: Build
 
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de release à créer sur ce commit, ex. v26.11.2 (vide : compilation et tests seulement)"
+        description: "Tag de release à créer sur ce commit, ex. v26.12.2 (vide : compilation et tests seulement)"
         required: false
         default: ''
 
@@ -29,7 +29,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compiler avec le csc de Windows
+      - name: Installer la chaîne Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Compiler OptiTech en Rust (release)
         shell: pwsh
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File build.ps1
 
@@ -42,9 +48,13 @@ jobs:
             if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag attendu sous la forme vAA.MM.N, reçu : $env:RELEASE_TAG" }
             $tag = $env:RELEASE_TAG.TrimStart('v')
             $file = $v.FileVersion -replace '\.0$', ''
-            if ($file -ne $tag) { throw "Le tag v$tag ne correspond pas à la version compilée $($v.FileVersion) : corrigez Program.cs ou le tag." }
+            if ($file -ne $tag) { throw "Le tag v$tag ne correspond pas à la version compilée $($v.FileVersion) : corrigez Cargo.toml / build.rs ou le tag." }
             "Release demandée : $env:RELEASE_TAG"
           }
+
+      - name: Tests Cargo
+        shell: pwsh
+        run: cargo test -- --nocapture
 
       - name: Auto-tests (sans effet sur le système)
         id: selftest
@@ -102,7 +112,7 @@ jobs:
         shell: pwsh
         run: |
           $ok = '${{ steps.selftest.outcome }}' -eq 'success'
-          $lines = @('## OptiTech', '', '- Compilation : réussie', ('- Auto-tests : ' + $(if ($ok) { 'réussis' } else { '**en échec** : voir selftest.log dans les artefacts' })))
+          $lines = @('## OptiTech (Rust)', '', '- Compilation : réussie', ('- Auto-tests : ' + $(if ($ok) { 'réussis' } else { '**en échec** : voir selftest.log dans les artefacts' })))
           if (Test-Path selftest.log) { $lines += ''; $lines += '```text'; $lines += (Get-Content selftest.log | Select-Object -Last 6); $lines += '```' }
           $lines -join "`n" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 

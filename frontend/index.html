@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark" data-lightweight="0">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OptiTech</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Couches d'ambiance Apple Liquid Glass (fond d'écran flouté + 5 halos adaptatifs) -->
+  <div class="bg-stage" aria-hidden="true">
+    <div id="bg-wallpaper" class="bg-wallpaper"></div>
+    <div class="bg-veil"></div>
+    <div class="halo halo-a"></div>
+    <div class="halo halo-b"></div>
+    <div class="halo halo-c"></div>
+    <div class="halo halo-d"></div>
+    <div class="halo halo-e"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Barre latérale verre dépoli -->
+    <aside class="sidebar glass-panel">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L4 6v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V6l-8-4z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-info">
+          <div class="brand-name">OptiTech</div>
+          <div class="brand-sub" id="brand-version">v26.12.2 · Rust</div>
+        </div>
+      </div>
+
+      <button class="cmd-trigger" id="btn-palette" title="Palette de commandes (Ctrl+K)">
+        <span class="cmd-trigger-left">
+          <span class="ico" data-ico="search"></span>
+          <span>Rechercher…</span>
+        </span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+
+      <nav class="nav-list" id="nav-list">
+        <div class="nav-group">Général</div>
+        <button class="nav-item active" data-page="home"><span class="ico" data-ico="home"></span><span>Accueil</span></button>
+        <button class="nav-item" data-page="optimize"><span class="ico" data-ico="sliders"></span><span>Optimiser</span></button>
+        <button class="nav-item" data-page="personalize"><span class="ico" data-ico="palette"></span><span>Personnalisation</span></button>
+        <button class="nav-item" data-page="clean"><span class="ico" data-ico="sparkles"></span><span>Nettoyer</span></button>
+        <button class="nav-item" data-page="startup"><span class="ico" data-ico="zap"></span><span>Démarrage</span></button>
+        <button class="nav-item" data-page="apps"><span class="ico" data-ico="grid"></span><span>Applications</span></button>
+
+        <div class="nav-group">Appareils</div>
+        <button class="nav-item" data-page="tv"><span class="ico" data-ico="tv"></span><span>Téléviseur</span></button>
+        <button class="nav-item" data-page="phone"><span class="ico" data-ico="smartphone"></span><span>Téléphone</span></button>
+
+        <div class="nav-group">Système</div>
+        <button class="nav-item" data-page="reinstall"><span class="ico" data-ico="package"></span><span>Réinstaller</span></button>
+        <button class="nav-item" data-page="usb"><span class="ico" data-ico="usb"></span><span>USB et ISO</span></button>
+        <button class="nav-item" data-page="diagnostic"><span class="ico" data-ico="activity"></span><span>Diagnostic</span></button>
+        <button class="nav-item" data-page="tools"><span class="ico" data-ico="wrench"></span><span>Outils</span></button>
+        <button class="nav-item" data-page="history"><span class="ico" data-ico="clock"></span><span>Historique</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="update-pill" class="update-pill hidden">
+          <span class="dot-pulse"></span>
+          <span id="update-pill-text">Mise à jour dispo</span>
+        </div>
+        <div class="admin-row">
+          <span id="admin-badge" class="badge badge-ok">Administrateur</span>
+          <button id="btn-elevate" class="btn-mini hidden" title="Relancer en mode administrateur">Élever</button>
+        </div>
+        <div class="sidebar-tools">
+          <button id="btn-theme" class="icon-btn" title="Changer de thème (Ctrl+T)"><span class="ico" data-ico="sun"></span></button>
+          <button id="btn-lightweight" class="icon-btn" title="Mode léger / Verre liquide"><span class="ico" data-ico="feather"></span></button>
+          <button id="btn-refresh" class="icon-btn" title="Actualiser (F5)"><span class="ico" data-ico="refresh"></span></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Zone principale -->
+    <main class="main-area">
+      <div id="explorer-banner" class="explorer-banner glass-card hidden">
+        <span>Certains réglages d'interface nécessitent de redémarrer l'Explorateur Windows pour apparaître.</span>
+        <div class="row-actions">
+          <button class="btn btn-primary btn-sm" id="btn-banner-explorer">Redémarrer l'Explorateur</button>
+          <button class="btn btn-ghost btn-sm" id="btn-banner-close">Fermer</button>
+        </div>
+      </div>
+
+      <div id="page-root" class="page-root">
+        <div class="loading-center">
+          <div class="spinner"></div>
+          <p class="muted">Initialisation d'OptiTech…</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Palette de commandes (Ctrl+K) -->
+  <div id="modal-palette" class="modal-backdrop hidden">
+    <div class="modal-card glass-modal palette-box">
+      <div class="palette-input-wrap">
+        <span class="ico" data-ico="search"></span>
+        <input id="palette-input" type="text" placeholder="Aller à une page, un réglage, un outil…" autocomplete="off" />
+        <kbd>Échap</kbd>
+      </div>
+      <div id="palette-results" class="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Modal Plan de profil -->
+  <div id="modal-plan" class="modal-backdrop hidden">
+    <div class="modal-card glass-modal modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3 id="plan-modal-title">Profil</h3>
+          <p id="plan-modal-sub" class="muted"></p>
+        </div>
+        <button class="icon-btn" id="plan-modal-close"><span class="ico" data-ico="x"></span></button>
+      </div>
+      <div id="plan-modal-list" class="modal-scroll"></div>
+      <div class="modal-foot">
+        <label class="chk-inline">
+          <input type="checkbox" id="plan-modal-restore" checked />
+          <span>Créer un point de restauration avant d'appliquer</span>
+        </label>
+        <div class="row-actions">
+          <button class="btn btn-ghost" id="plan-modal-cancel">Annuler</button>
+          <button class="btn btn-primary" id="plan-modal-go">Appliquer la sélection</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmation (avec garde-fou texte optionnel ex. EFFACER) -->
+  <div id="modal-confirm" class="modal-backdrop hidden">
+    <div class="modal-card glass-modal modal-sm">
+      <div class="modal-head">
+        <h3 id="confirm-title">Confirmation</h3>
+      </div>
+      <p id="confirm-body" class="confirm-body"></p>
+      <div id="confirm-type-wrap" class="confirm-type-wrap hidden">
+        <label id="confirm-type-label" class="muted"></label>
+        <input id="confirm-type-input" type="text" autocomplete="off" />
+      </div>
+      <div class="modal-foot">
+        <div></div>
+        <div class="row-actions">
+          <button class="btn btn-ghost" id="confirm-cancel">Annuler</button>
+          <button class="btn btn-primary" id="confirm-ok">Confirmer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tâche en cours / Progression / Journal -->
+  <div id="modal-job" class="modal-backdrop hidden">
+    <div class="modal-card glass-modal modal-md">
+      <div class="modal-head">
+        <div>
+          <h3 id="job-title">Tâche en cours</h3>
+          <p id="job-status" class="muted">Préparation…</p>
+        </div>
+        <span id="job-badge" class="badge badge-info">En cours</span>
+      </div>
+      <div class="progress-track">
+        <div id="job-bar" class="progress-fill"></div>
+      </div>
+      <div class="job-meta">
+        <span id="job-detail" class="muted"></span>
+        <span id="job-pct" class="mono muted">0 %</span>
+      </div>
+      <pre id="job-log" class="job-log"></pre>
+      <div class="modal-foot">
+        <span id="job-summary" class="job-summary"></span>
+        <div class="row-actions">
+          <button class="btn btn-danger" id="job-cancel">Interrompre</button>
+          <button class="btn btn-primary hidden" id="job-close">Fermer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast glass-modal hidden"></div>
+
+  <script src="/app.js"></script>
+  <script src="/pages_main.js"></script>
+  <script src="/pages_extra.js"></script>
+</body>
+</html>
