@@ -1,4 +1,5 @@
 pub mod common;
+pub mod perf;
 pub mod reg;
 pub mod tweaks;
 pub mod tweak_catalog;

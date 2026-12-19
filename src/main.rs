@@ -14,6 +14,7 @@ use crate::core::common::{Fmt, Job, Native, Os, Paths, Store};
 use crate::core::updater::Updater;
 
 fn main() {
+    crate::core::perf::Perf::start();
     let args: Vec<String> = env::args().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a.eq_ignore_ascii_case(flag));
     let val = |flag: &str| -> Option<String> {

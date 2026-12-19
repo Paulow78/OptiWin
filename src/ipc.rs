@@ -82,7 +82,9 @@ pub fn handle_message(raw: &str, emit: EmitFn, on_theme_change: Arc<dyn Fn(bool)
         }
     };
     std::thread::spawn(move || {
+        let t0 = std::time::Instant::now();
         let res = dispatch(&req.cmd, req.payload, emit.clone(), on_theme_change);
+        crate::core::perf::Perf::ipc(&req.cmd, t0.elapsed().as_millis());
         let resp = match res {
             Ok(data) => IpcResponse {
                 kind: "rpc",

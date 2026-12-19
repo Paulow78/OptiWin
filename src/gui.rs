@@ -33,6 +33,7 @@ mod win_gui {
 
     use crate::core::adb::Adb;
     use crate::core::common::{Logger, Paths, Store, APP_VERSION};
+    use crate::core::perf::Perf;
     use crate::core::wallpaper::WallpaperTheme;
     use crate::ipc;
 
@@ -150,6 +151,7 @@ mod win_gui {
             }
         };
 
+        Perf::mark("fenêtre créée");
         let hwnd = HWND(window.hwnd() as *mut _);
         apply_dark_titlebar(hwnd, is_dark);
 
@@ -200,6 +202,7 @@ mod win_gui {
             .with_ipc_handler(move |msg| {
                 let body = msg.body();
                 if body == "__READY__" {
+                    Perf::mark("premier rendu de l'accueil");
                     if is_shot_flag {
                         let _ = shot_proxy.send_event(UserEvent::StartScreenshots);
                     }
@@ -226,6 +229,7 @@ mod win_gui {
             }
         };
 
+        Perf::mark("WebView2 créée");
         let shot_dir_path = screenshot_dir.map(PathBuf::from);
         let loop_proxy = proxy.clone();
         let mut next_capture_idx: usize = 0;
@@ -278,6 +282,9 @@ mod win_gui {
                     }
                 }
                 Event::UserEvent(UserEvent::FinishScreenshots) => {
+                    if let Some(dir) = &shot_dir_path {
+                        let _ = fs::write(dir.join("timings.txt"), Perf::report());
+                    }
                     let _ = fs::remove_dir_all(Paths::data());
                     *control_flow = ControlFlow::Exit;
                 }
