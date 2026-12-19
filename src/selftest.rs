@@ -511,6 +511,68 @@ pub fn run(log_path: Option<&str>) -> i32 {
 
     let _ = fs::remove_dir_all(&tmp);
 
+    // Lectures natives (26.12.3) : plus de PowerShell pour la fiche système et les raccourcis.
+    r.section("Lectures natives & caches (chargement rapide)");
+    let t0 = std::time::Instant::now();
+    let snap = SysInfo::current();
+    let snap_ms = t0.elapsed().as_millis();
+    r.log(format!(
+        "  fiche système en {} ms : {} cœurs / {} threads, disque « {} » ({}), TPM {:?}",
+        snap_ms, snap.cores, snap.threads, snap.disk_model, snap.disk_type, snap.tpm_major
+    ));
+    r.check(
+        "Cœurs physiques lus nativement",
+        snap.cores >= 1 && snap.cores <= snap.threads.max(1),
+        &format!("{} cœurs / {} threads", snap.cores, snap.threads),
+    );
+    #[cfg(windows)]
+    r.check(
+        "Fiche système sans PowerShell (< 1,5 s)",
+        snap_ms < 1500,
+        &format!("{} ms", snap_ms),
+    );
+    let full = SysInfo::current_full();
+    r.log(format!("  santé du disque système : {}", full.disk_health));
+    r.check("Santé du disque traduite", !full.disk_health.is_empty(), "vide");
+    let startup = StartupManager::list();
+    let folder_items: Vec<_> = startup
+        .iter()
+        .filter(|i| i.approved_key.ends_with("StartupFolder"))
+        .collect();
+    let resolved = folder_items.iter().filter(|i| i.exe_path.is_some()).count();
+    r.log(format!(
+        "  {} éléments au démarrage, dont {} dans les dossiers Démarrage ({} cibles résolues)",
+        startup.len(),
+        folder_items.len(),
+        resolved
+    ));
+    r.check(
+        "Éléments du dossier Démarrage tous décrits",
+        folder_items.iter().all(|i| !i.command.trim().is_empty()),
+        "commande vide",
+    );
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let key = "selftest.memo";
+    for _ in 0..3 {
+        let _ = crate::core::perf::Memo::get(key, std::time::Duration::from_secs(60), || {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            42u32
+        });
+    }
+    r.check(
+        "Cache mémoire : un seul calcul pour trois lectures",
+        calls.load(std::sync::atomic::Ordering::SeqCst) == 1,
+        "calcul répété",
+    );
+    let t1 = std::time::Instant::now();
+    let _ = WallpaperTheme::resolve(true, false);
+    let first = t1.elapsed().as_millis();
+    let t2 = std::time::Instant::now();
+    let _ = WallpaperTheme::resolve(false, false);
+    let second = t2.elapsed().as_millis();
+    r.log(format!("  palette du fond d'écran : {} ms puis {} ms (cache)", first, second));
+    r.check("Palette resservie depuis le cache", second <= first.max(50), &format!("{} ms", second));
+
     r.log(format!(
         "\nRÉSUMÉ : {} réussis, {} échoués (total {}).",
         r.passed,

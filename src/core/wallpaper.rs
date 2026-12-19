@@ -1,6 +1,6 @@
 use base64::Engine;
 use image::imageops::FilterType;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
@@ -9,7 +9,7 @@ use std::time::SystemTime;
 use crate::core::common::{Logger, Paths, Store};
 use crate::core::reg::{Hive, Reg};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rgb {
     pub r: u8,
     pub g: u8,
@@ -52,7 +52,7 @@ pub struct WallpaperPaletteDto {
     pub backdrop_data_uri: Option<String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WallpaperPalette {
     pub source_label: String,
     pub wallpaper_path: Option<String>,
@@ -88,12 +88,62 @@ impl WallpaperPalette {
 struct Cache {
     path: Option<String>,
     mtime: Option<SystemTime>,
+    size: u64,
     dark: Option<WallpaperPalette>,
     light: Option<WallpaperPalette>,
     backdrop: Option<String>,
 }
 
 static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(|| Mutex::new(Cache::default()));
+/// Un seul décodage à la fois : le préchauffage et la première requête de l'interface
+/// attendent le même résultat au lieu de décoder deux fois l'image.
+static DECODE: Mutex<()> = Mutex::new(());
+
+/// Version du format du cache disque (à incrémenter si le calcul de la palette ou du fond change).
+const DISK_CACHE_VERSION: u32 = 2;
+
+/// Palette et fond flouté mémorisés sur disque : le fond d'écran n'est redécodé que s'il change.
+#[derive(Serialize, Deserialize)]
+struct DiskCache {
+    v: u32,
+    path: String,
+    mtime: u64,
+    size: u64,
+    dark: WallpaperPalette,
+    light: WallpaperPalette,
+    backdrop: Option<String>,
+}
+
+impl DiskCache {
+    fn file() -> PathBuf {
+        Paths::data().join("cache").join("wallpaper.json")
+    }
+
+    fn load(path: &str, mtime: u64, size: u64) -> Option<DiskCache> {
+        let raw = std::fs::read(Self::file()).ok()?;
+        let c: DiskCache = serde_json::from_slice(&raw).ok()?;
+        (c.v == DISK_CACHE_VERSION && c.path == path && c.mtime == mtime && c.size == size).then_some(c)
+    }
+
+    fn save(&self) {
+        let f = Self::file();
+        if let Some(dir) = f.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Ok(raw) = serde_json::to_vec(self) {
+            let tmp = f.with_extension("json.tmp");
+            if std::fs::write(&tmp, raw).is_ok() {
+                let _ = std::fs::rename(&tmp, &f);
+            }
+        }
+    }
+}
+
+fn mtime_secs(t: Option<SystemTime>) -> u64 {
+    t.and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
 
 pub struct WallpaperTheme;
 
@@ -192,68 +242,109 @@ impl WallpaperTheme {
             return Self::fallback_with_accent(dark).to_dto(&mode, None);
         };
         let path_str = path.to_string_lossy().into_owned();
-        let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        let meta = std::fs::metadata(&path).ok();
+        let mtime = meta.as_ref().and_then(|m| m.modified().ok());
+        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
 
-        if let Ok(c) = CACHE.lock() {
-            if c.path.as_deref() == Some(path_str.as_str()) && c.mtime == mtime {
-                let pal = if dark { c.dark.as_ref() } else { c.light.as_ref() };
-                if let Some(p) = pal {
-                    let bd = if lightweight { None } else { c.backdrop.clone() };
-                    return p.to_dto(&mode, bd);
-                }
-            }
+        if let Some(dto) = Self::from_memory(&path_str, mtime, size, dark, lightweight, &mode) {
+            return dto;
+        }
+        // Le premier appelant décode, les suivants attendent puis lisent le cache.
+        let _guard = DECODE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(dto) = Self::from_memory(&path_str, mtime, size, dark, lightweight, &mode) {
+            return dto;
         }
 
-        match image::open(&path) {
-            Ok(img) => {
-                let small = img.resize(64, 64, FilterType::Triangle).to_rgba8();
-                let (w, h) = small.dimensions();
-                let mut bgra = Vec::with_capacity((w * h * 4) as usize);
-                for px in small.pixels() {
-                    bgra.push(px[2]);
-                    bgra.push(px[1]);
-                    bgra.push(px[0]);
-                    bgra.push(px[3]);
+        let (p_dark, p_light, backdrop) = match DiskCache::load(&path_str, mtime_secs(mtime), size) {
+            Some(c) => (c.dark, c.light, c.backdrop),
+            None => match Self::decode(&path) {
+                Some((d, l, b)) => {
+                    DiskCache {
+                        v: DISK_CACHE_VERSION,
+                        path: path_str.clone(),
+                        mtime: mtime_secs(mtime),
+                        size,
+                        dark: d.clone(),
+                        light: l.clone(),
+                        backdrop: b.clone(),
+                    }
+                    .save();
+                    (d, l, b)
                 }
-                let mut p_dark = Self::extract_palette(&bgra, w as usize, h as usize, true);
-                let mut p_light = Self::extract_palette(&bgra, w as usize, h as usize, false);
-                let fname = path
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("Fond d'écran");
-                let short = if fname.chars().count() > 28 {
-                    let prefix: String = fname.chars().take(25).collect();
-                    format!("{}…", prefix)
-                } else {
-                    fname.to_string()
-                };
-                let label = format!("Fond d'écran ({})", short);
-                p_dark.source_label = label.clone();
-                p_light.source_label = label;
-                p_dark.wallpaper_path = Some(path_str.clone());
-                p_light.wallpaper_path = Some(path_str.clone());
-                p_dark.from_wallpaper = true;
-                p_light.from_wallpaper = true;
+                None => return Self::fallback_with_accent(dark).to_dto(&mode, None),
+            },
+        };
 
-                // Miniature 320 px JPEG encodée en data URI pour le fond verre liquide CSS
-                let backdrop = encode_backdrop_jpeg(&img);
+        if let Ok(mut c) = CACHE.lock() {
+            c.path = Some(path_str);
+            c.mtime = mtime;
+            c.size = size;
+            c.dark = Some(p_dark.clone());
+            c.light = Some(p_light.clone());
+            c.backdrop = backdrop.clone();
+        }
+        let chosen = if dark { p_dark } else { p_light };
+        chosen.to_dto(&mode, if lightweight { None } else { backdrop })
+    }
 
-                if let Ok(mut c) = CACHE.lock() {
-                    c.path = Some(path_str);
-                    c.mtime = mtime;
-                    c.dark = Some(p_dark.clone());
-                    c.light = Some(p_light.clone());
-                    c.backdrop = backdrop.clone();
-                }
+    fn from_memory(
+        path: &str,
+        mtime: Option<SystemTime>,
+        size: u64,
+        dark: bool,
+        lightweight: bool,
+        mode: &str,
+    ) -> Option<WallpaperPaletteDto> {
+        let c = CACHE.lock().ok()?;
+        if c.path.as_deref() != Some(path) || c.mtime != mtime || c.size != size {
+            return None;
+        }
+        let pal = if dark { c.dark.as_ref() } else { c.light.as_ref() }?;
+        let bd = if lightweight { None } else { c.backdrop.clone() };
+        Some(pal.to_dto(mode, bd))
+    }
 
-                let chosen = if dark { p_dark } else { p_light };
-                chosen.to_dto(&mode, if lightweight { None } else { backdrop })
-            }
+    /// Décode le fond d'écran une fois et en tire les deux palettes et le fond flouté.
+    fn decode(path: &Path) -> Option<(WallpaperPalette, WallpaperPalette, Option<String>)> {
+        let img = match image::open(path) {
+            Ok(img) => img,
             Err(e) => {
                 Logger::info(&format!("Lecture palette fond d'écran : {}", e));
-                Self::fallback_with_accent(dark).to_dto(&mode, None)
+                return None;
             }
+        };
+        // Une seule passe sur l'image pleine résolution (moyenne par zones, très rapide),
+        // palette et fond flouté sont ensuite tirés de cette vignette.
+        let img = img.thumbnail(480, 480);
+        let small = img.resize(64, 64, FilterType::Triangle).to_rgba8();
+        let (w, h) = small.dimensions();
+        let mut bgra = Vec::with_capacity((w * h * 4) as usize);
+        for px in small.pixels() {
+            bgra.push(px[2]);
+            bgra.push(px[1]);
+            bgra.push(px[0]);
+            bgra.push(px[3]);
         }
+        let mut p_dark = Self::extract_palette(&bgra, w as usize, h as usize, true);
+        let mut p_light = Self::extract_palette(&bgra, w as usize, h as usize, false);
+        let fname = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Fond d'écran");
+        let short = if fname.chars().count() > 28 {
+            let prefix: String = fname.chars().take(25).collect();
+            format!("{}…", prefix)
+        } else {
+            fname.to_string()
+        };
+        let label = format!("Fond d'écran ({})", short);
+        let path_str = path.to_string_lossy().into_owned();
+        for p in [&mut p_dark, &mut p_light] {
+            p.source_label = label.clone();
+            p.wallpaper_path = Some(path_str.clone());
+            p.from_wallpaper = true;
+        }
+        Some((p_dark, p_light, encode_backdrop_jpeg(&img)))
     }
 
     /// Extrait 4 couleurs harmonieuses des quadrants d'une image BGRA32 (fonction pure testable).
@@ -428,10 +519,14 @@ impl WallpaperTheme {
     }
 }
 
+/// Miniature déjà floutée du fond d'écran (data URI JPEG de quelques Ko).
+/// Le flou est calculé ici une fois pour toutes : l'interface n'applique plus de `filter: blur()`
+/// plein écran, très coûteux pour WebView2 à chaque défilement.
 fn encode_backdrop_jpeg(img: &image::DynamicImage) -> Option<String> {
-    let thumb = img.resize(320, 200, FilterType::Triangle).to_rgb8();
+    let thumb = img.resize_to_fill(192, 120, FilterType::Triangle).to_rgb8();
+    let blurred = image::imageops::blur(&thumb, 5.0);
     let mut out = Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgb8(thumb)
+    image::DynamicImage::ImageRgb8(blurred)
         .write_to(&mut out, image::ImageFormat::Jpeg)
         .ok()?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(out.into_inner());

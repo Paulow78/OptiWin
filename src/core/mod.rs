@@ -1,5 +1,6 @@
 pub mod common;
 pub mod perf;
+pub mod cached;
 pub mod reg;
 pub mod tweaks;
 pub mod tweak_catalog;
@@ -8,6 +9,7 @@ pub mod wallpaper;
 pub mod wireless_battery;
 pub mod cleaner;
 pub mod startup;
+pub mod lnk;
 pub mod apps;
 pub mod github_tools;
 pub mod adb;

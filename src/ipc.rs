@@ -6,18 +6,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use crate::core::adb::Adb;
+use crate::core::cached;
 use crate::core::apps::AppsCatalog;
 use crate::core::cleaner::{Cleaner, DiskAnalyzer, DuplicateFinder};
 use crate::core::common::{
     CancelToken, Fmt, Job, JobEvent, Native, Os, Paths, Store, APP_VERSION,
 };
 use crate::core::github_tools::GitHubTools;
-use crate::core::metrics::{CrashReader, DiskHealthReader, Metrics, NetworkSnapshot, TopProcesses};
+use crate::core::metrics::{Metrics, TopProcesses};
 use crate::core::pc_profile::{PcProfile, PcProfiles, PlanItem};
 use crate::core::phone_optimizer::{PhoneInfo, PhoneOptimizer};
 use crate::core::startup::StartupManager;
 use crate::core::sysinfo::{Health, SysInfo};
-use crate::core::tools::{Dns, MaintenanceSchedule, PowerPlans, Tools, Win11Check};
+use crate::core::perf::Memo;
+use crate::core::tools::{Dns, MaintenanceSchedule, PowerPlans, Tools};
 use crate::core::tv_optimizer::{TvInfo, TvOptimizer};
 use crate::core::tweak_catalog::{
     TweakCatalog, CATEGORIES, PERSONALIZE_GROUPS, PRESET_CLASSIC, PRESET_DEV, PRESET_ZEN,
@@ -26,11 +28,10 @@ use crate::core::tweak_catalog::{
 use crate::core::tweaks::{Effect, Prof, TweakEngine};
 use crate::core::updater::{UpdateInfo, Updater};
 use crate::core::usb::{
-    hop_readiness, BootableWriter, CustomIsoOptions, Disks, EsdFile, FlashOptions, Hashing,
+    hop_readiness, BootableWriter, CustomIsoOptions, EsdFile, FlashOptions, Hashing,
     ImageCustomizer, IsoBuilder, IsoProbe, Multiboot, RawImage, WinDownload,
 };
 use crate::core::wallpaper::WallpaperTheme;
-use crate::core::wireless_battery::WirelessBattery;
 
 pub type EmitFn = Arc<dyn Fn(Value) + Send + Sync>;
 
@@ -195,7 +196,6 @@ fn dispatch(
             };
             let lightweight = Store::setting("ui.lightweight").as_deref() == Some("1");
             let palette = WallpaperTheme::resolve(is_dark, lightweight);
-            let snap = SysInfo::current();
             Ok(json!({
                 "version": APP_VERSION,
                 "is_admin": Os::is_admin(),
@@ -203,8 +203,7 @@ fn dispatch(
                 "lightweight": lightweight,
                 "auto_update": Updater::auto_enabled(),
                 "palette": palette,
-                "sys": snap,
-                "machine": snap.machine,
+                "machine": SysInfo::current().machine,
                 "logs_dir": Paths::logs().to_string_lossy(),
                 "data_dir": Paths::data().to_string_lossy(),
             }))
@@ -310,21 +309,28 @@ fn dispatch(
 
         // ─────────────── 1. Accueil (Home) ───────────────
         "home_data" => {
-            let s = SysInfo::current();
+            let snap = SysInfo::current_best();
+            let s = &snap;
             let rec = SysInfo::recommended_profile(s);
             let prof_tweaks = TweakCatalog::for_profile(rec);
-            let missing = prof_tweaks.iter().filter(|t| !t.is_applied()).count();
-            let startup_on = StartupManager::list().iter().filter(|i| i.is_on).count();
+            // Les trois lectures indépendantes tournent en parallèle.
+            let (missing, startup_on, wireless) = std::thread::scope(|sc| {
+                let st = sc.spawn(|| cached::startup().iter().filter(|i| i.is_on).count());
+                let wl = sc.spawn(cached::wireless);
+                let missing = prof_tweaks.iter().filter(|t| !t.is_applied()).count();
+                (missing, st.join().unwrap_or(0), wl.join().unwrap_or_default())
+            });
+            // L'estimation de l'espace récupérable n'est jamais attendue : elle est calculée en arrière-plan
+            // au lancement et compte dès qu'elle est prête.
             let cleanable = if bool_arg(&p, "fast", false) {
                 0
             } else {
-                Cleaner::quick_estimate()
+                cached::clean_estimate_ready().unwrap_or(0)
             };
             let health = Health::compute(s, cleanable, startup_on, missing);
             let (ram_pct, ram_used, ram_total) = SysInfo::read_memory();
             let (free_d, total_d) = SysInfo::system_drive_space();
             let last_clean = Cleaner::last_cleanup().map(|h| format!("{} ({})", h.action, Fmt::when(&h.when)));
-            let wireless = WirelessBattery::read_all();
             let battery = SysInfo::read_battery().map(|(pct, ac, chg)| {
                 json!({
                     "percent": pct,
@@ -671,16 +677,19 @@ fn dispatch(
         }
 
         // ─────────────── 4. Nettoyer ───────────────
-        "clean_catalog" => Ok(json!({
+        "clean_catalog" => {
+            let schedule = MaintenanceSchedule::load();
+            Ok(json!({
             "categories": Cleaner::catalog_meta(),
-            "schedule": MaintenanceSchedule::load(),
-            "schedule_summary": MaintenanceSchedule::load().summary_text(),
+            "schedule_summary": schedule.summary_text(),
+            "schedule": schedule,
             "weekly_active": Tools::weekly_installed(),
             "drives": SysInfo::list_ready_drives().into_iter().map(|(r, fs_n, free, tot)| json!({
                 "root": r, "fs": fs_n, "free_text": Fmt::size(free), "total_text": Fmt::size(tot)
             })).collect::<Vec<_>>(),
             "default_dup_dir": Paths::user_profile().join("Downloads").to_string_lossy(),
-        })),
+            }))
+        }
 
         "clean_scan" => Ok(json!({ "categories": Cleaner::scan_all(&CancelToken::new()) })),
 
@@ -688,6 +697,7 @@ fn dispatch(
             let ids = vec_str_arg(&p, "ids");
             Ok(spawn_job("Nettoyage du PC", emit, move |job| {
                 let freed = Cleaner::clean_selected(&ids, &job);
+                Memo::invalidate(cached::CLEAN_ESTIMATE);
                 job.set_summary(format!("Nettoyage terminé : {} libérés.", Fmt::size(freed)));
                 Ok(json!({ "freed": freed, "freed_text": Fmt::size(freed) }))
             }))
@@ -754,6 +764,7 @@ fn dispatch(
 
         "maintenance_run_now" => Ok(spawn_job("Entretien automatique immédiat", emit, move |job| {
             let freed = Cleaner::maintenance(&job);
+            Memo::invalidate(cached::CLEAN_ESTIMATE);
             Store::add_history(
                 "maintenance",
                 "Entretien automatique",
@@ -764,13 +775,15 @@ fn dispatch(
         })),
 
         // ─────────────── 5. Démarrage (Startup) ───────────────
-        "startup_list" => Ok(json!({ "items": StartupManager::list() })),
+        "startup_list" => Ok(json!({ "items": cached::startup() })),
 
         "startup_toggle" => {
             let id = str_arg(&p, "id");
             let on = bool_arg(&p, "on", true);
-            StartupManager::set_enabled_by_id(&id, on)?;
-            Ok(json!({ "items": StartupManager::list() }))
+            let res = StartupManager::set_enabled_by_id(&id, on);
+            Memo::invalidate(cached::STARTUP);
+            res?;
+            Ok(json!({ "items": cached::startup() }))
         }
 
         "startup_cut_useless" => {
@@ -784,16 +797,20 @@ fn dispatch(
                     count += 1;
                 }
             }
-            Ok(json!({ "cut": count, "items": StartupManager::list() }))
+            Memo::invalidate(cached::STARTUP);
+            Ok(json!({ "cut": count, "items": cached::startup() }))
         }
 
         // ─────────────── 6. Applications ───────────────
         "apps_data" => {
-            let installed = AppsCatalog::list_installed().unwrap_or_default();
+            let (installed, winget) = std::thread::scope(|sc| {
+                let w = sc.spawn(cached::winget_available);
+                (cached::appx().unwrap_or_default(), w.join().unwrap_or(false))
+            });
             Ok(json!({
                 "bloat": installed,
                 "software": AppsCatalog::software(),
-                "winget_available": AppsCatalog::winget_available(),
+                "winget_available": winget,
                 "packs": {
                     "essentials": AppsCatalog::quick_pack_ids("essentials"),
                     "productivity": AppsCatalog::quick_pack_ids("productivity"),
@@ -819,6 +836,7 @@ fn dispatch(
                     AppsCatalog::remove(a, provisioned, &job);
                 }
                 job.progress(100.0);
+                Memo::invalidate(cached::APPX);
                 job.set_summary(format!(
                     "{}.",
                     Fmt::n(targets.len(), "application retirée", Some("applications retirées"))
@@ -1305,10 +1323,18 @@ fn dispatch(
         // ─────────────── 10. USB et ISO ───────────────
         "usb_data" => {
             let include_ext = bool_arg(&p, "include_external", false);
-            let (hop_checks, hop_exe) = hop_readiness();
+            if bool_arg(&p, "refresh", false) {
+                cached::invalidate_usb();
+            }
+            let (disks, ventoy, (hop_checks, hop_exe)) = std::thread::scope(|sc| {
+                let d = sc.spawn(|| cached::usb_disks(include_ext));
+                let v = sc.spawn(cached::ventoy_keys);
+                let hop = hop_readiness();
+                (d.join().unwrap_or_default(), v.join().unwrap_or_default(), hop)
+            });
             Ok(json!({
-                "disks": Disks::list(include_ext),
-                "ventoy_keys": Multiboot::existing_keys(),
+                "disks": disks,
+                "ventoy_keys": ventoy,
                 "products": WinDownload::products(),
                 "hop_checks": hop_checks,
                 "hop_exe": hop_exe,
@@ -1323,6 +1349,7 @@ fn dispatch(
         }
 
         "usb_flash" => {
+            cached::invalidate_usb();
             let opts: FlashOptions =
                 serde_json::from_value(p).map_err(|e| format!("Options invalides : {}", e))?;
             Ok(spawn_job("Création de la clé USB bootable", emit, move |job| {
@@ -1362,6 +1389,7 @@ fn dispatch(
         }
 
         "usb_multiboot_install" => {
+            cached::invalidate_usb();
             let disk: crate::core::usb::UsbDisk = serde_json::from_value(
                 p.get("disk").cloned().unwrap_or(Value::Null),
             )
@@ -1382,6 +1410,7 @@ fn dispatch(
         }
 
         "usb_multiboot_add" => {
+            cached::invalidate_usb();
             let root = str_arg(&p, "root");
             let images = vec_str_arg(&p, "images");
             Ok(spawn_job("Ajout d'images sur la clé Ventoy", emit, move |job| {
@@ -1479,15 +1508,29 @@ fn dispatch(
                     if chg { "en charge" } else if ac { "sur secteur" } else { "sur batterie" }
                 )
             });
+            let (processes, wireless, networks, crashes, disks) = std::thread::scope(|sc| {
+                let pr = sc.spawn(|| TopProcesses::read(8));
+                let wl = sc.spawn(cached::wireless);
+                let nw = sc.spawn(cached::network);
+                let cr = sc.spawn(cached::crashes);
+                let dk = cached::disk_health().unwrap_or_default();
+                (
+                    pr.join().unwrap_or_default(),
+                    wl.join().unwrap_or_default(),
+                    nw.join().unwrap_or_default(),
+                    cr.join().unwrap_or_default(),
+                    dk,
+                )
+            });
             Ok(json!({
                 "metrics": snap_items,
-                "processes": TopProcesses::read(8),
-                "wireless": WirelessBattery::read_all(),
+                "processes": processes,
+                "wireless": wireless,
                 "battery_hub_ready": GitHubTools::find_portable_tool("batteryhub", "BatteryHub.exe").is_some(),
                 "battery_text": battery,
-                "networks": NetworkSnapshot::read(),
-                "crashes": CrashReader::read_recent(30, 5),
-                "disks": DiskHealthReader::read().unwrap_or_default(),
+                "networks": networks,
+                "crashes": crashes,
+                "disks": disks,
             }))
         }
 
@@ -1519,15 +1562,23 @@ fn dispatch(
         }
 
         // ─────────────── 12. Outils ───────────────
-        "tools_data" => Ok(json!({
-            "tools": Tools::catalog(),
-            "dns_candidates": Dns::candidates(),
-            "dns_summary": Dns::current_summary(),
-            "win11_checks": Win11Check::run(SysInfo::current()),
-            "power_plans": PowerPlans::list(),
-            "auto_update": Updater::auto_enabled(),
-            "version": APP_VERSION,
-        })),
+        "tools_data" => {
+            let (dns_summary, win11, power) = std::thread::scope(|sc| {
+                let d = sc.spawn(Dns::current_summary);
+                let w = sc.spawn(cached::win11);
+                let pw = cached::power_plans();
+                (d.join().unwrap_or_default(), w.join().unwrap_or_default(), pw)
+            });
+            Ok(json!({
+                "tools": Tools::catalog(),
+                "dns_candidates": Dns::candidates(),
+                "dns_summary": dns_summary,
+                "win11_checks": win11,
+                "power_plans": power,
+                "auto_update": Updater::auto_enabled(),
+                "version": APP_VERSION,
+            }))
+        }
 
         "tool_run" => {
             let id = str_arg(&p, "id");
@@ -1555,14 +1606,18 @@ fn dispatch(
             let primary = str_arg(&p, "primary");
             let secondary = str_arg(&p, "secondary");
             Ok(spawn_job(&format!("Configuration DNS {}", primary), emit, move |job| {
-                Dns::apply(&primary, &secondary, &job)?;
+                let res = Dns::apply(&primary, &secondary, &job);
+                Memo::invalidate(cached::NETWORK);
+                res?;
                 job.set_summary(format!("DNS réglé sur {} / {}.", primary, secondary));
                 Ok(json!({ "summary": Dns::current_summary() }))
             }))
         }
 
         "dns_restore" => Ok(spawn_job("Restauration DNS d'origine", emit, move |job| {
-            Dns::restore_original(&job)?;
+            let res = Dns::restore_original(&job);
+            Memo::invalidate(cached::NETWORK);
+            res?;
             job.set_summary("Réglage DNS d'origine restauré.");
             Ok(json!({ "summary": Dns::current_summary() }))
         })),
@@ -1570,13 +1625,16 @@ fn dispatch(
         "power_set" => {
             let guid = str_arg(&p, "guid");
             let name = str_arg(&p, "name");
-            PowerPlans::set_active(&guid, &name)?;
-            Ok(json!({ "power_plans": PowerPlans::list() }))
+            let res = PowerPlans::set_active(&guid, &name);
+            Memo::invalidate(cached::POWER);
+            res?;
+            Ok(json!({ "power_plans": cached::power_plans() }))
         }
 
         "power_unlock_ultimate" => {
             let ok = PowerPlans::unlock_ultimate();
-            Ok(json!({ "ok": ok, "power_plans": PowerPlans::list() }))
+            Memo::invalidate(cached::POWER);
+            Ok(json!({ "ok": ok, "power_plans": cached::power_plans() }))
         }
 
         "update_set_auto" => {

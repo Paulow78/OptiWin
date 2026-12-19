@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::core::common::{Native, Os, Paths, Store};
-#[cfg(windows)]
-use crate::core::common::Ps;
 use crate::core::reg::{Hive, Reg, RegValue};
 
 const RUN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
@@ -149,18 +147,29 @@ impl StartupManager {
             if fname.eq_ignore_ascii_case("desktop.ini") {
                 continue;
             }
-            let exe = if fname.to_ascii_lowercase().ends_with(".lnk") {
-                resolve_lnk(&path)
+            // Raccourci lu directement (format .lnk) : plus de PowerShell par élément.
+            let (exe, args) = if fname.to_ascii_lowercase().ends_with(".lnk") {
+                match crate::core::lnk::read(&path) {
+                    Some(t) => (t.path, t.arguments),
+                    None => (None, String::new()),
+                }
             } else {
-                Some(path.to_string_lossy().into_owned())
+                (Some(path.to_string_lossy().into_owned()), String::new())
             };
             let stem = path
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| fname.clone());
-            let cmd = exe
+            let target = exe
                 .clone()
                 .unwrap_or_else(|| path.to_string_lossy().into_owned());
+            let cmd = if args.is_empty() {
+                target
+            } else if target.contains(' ') {
+                format!("\"{}\" {}", target, args)
+            } else {
+                format!("{} {}", target, args)
+            };
             list.push(Self::make(
                 &stem,
                 &cmd,
@@ -302,28 +311,6 @@ fn expand_env_vars(input: &str) -> String {
         i += 1;
     }
     out
-}
-
-fn resolve_lnk(path: &Path) -> Option<String> {
-    #[cfg(windows)]
-    {
-        let script = format!(
-            "try {{ (New-Object -ComObject WScript.Shell).CreateShortcut({}).TargetPath }} catch {{ '' }}",
-            Ps::quote(&path.to_string_lossy())
-        );
-        let out = Ps::run_quick(&script);
-        let t = out.trim();
-        if t.is_empty() {
-            None
-        } else {
-            Some(t.to_string())
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        None
-    }
 }
 
 pub fn _unused_pathbuf_anchor() -> PathBuf {

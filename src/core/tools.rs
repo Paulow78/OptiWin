@@ -416,6 +416,22 @@ impl Tools {
         }
         #[cfg(windows)]
         {
+            // Le Planificateur de tâches range chaque tâche dans le registre (TaskCache) et dans
+            // System32\Tasks : une lecture directe évite un PowerShell, soit une seconde par appel.
+            let tree = format!(
+                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\{}\Entretien",
+                folder
+            );
+            if Reg::key_exists(Hive::LocalMachine, &tree) {
+                return true;
+            }
+            if Paths::system32_dir().join("Tasks").join(folder).join("Entretien").is_file() {
+                return true;
+            }
+            if Os::is_admin() {
+                // En administrateur, ces deux emplacements sont lisibles : leur absence est fiable.
+                return false;
+            }
             let script = format!(
                 "try {{ $s=New-Object -ComObject Schedule.Service; $s.Connect(); $null=$s.GetFolder('\\{}').GetTask('Entretien'); '1' }} catch {{ '0' }}",
                 folder
@@ -487,7 +503,8 @@ impl Tools {
     }
 
     pub fn build_report() -> String {
-        let s = SysInfo::current();
+        let snap = SysInfo::current_full();
+        let s = &snap;
         let mut b = String::new();
         b.push_str(&format!("Rapport OptiTech — {}\n", Fmt::datetime_local(Local::now())));
         b.push_str(&format!("Machine      : {}\n", s.machine));
@@ -779,7 +796,7 @@ impl Dns {
 
     pub fn current_summary() -> String {
         let mut parts = Vec::new();
-        for n in NetworkSnapshot::read() {
+        for n in crate::core::cached::network() {
             let manual = Reg::get_str(Hive::LocalMachine, &format!("{}{}", Self::TCP_IF, n.id), "NameServer")
                 .map(|s| !s.is_empty())
                 .unwrap_or(false);

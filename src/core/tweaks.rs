@@ -473,6 +473,38 @@ fn active_power_scheme() -> String {
     .to_ascii_lowercase()
 }
 
+/// Décode un fichier texte Windows : UTF-16 (avec BOM, comme les tâches planifiées) ou UTF-8.
+pub fn decode_windows_text(bytes: &[u8]) -> String {
+    if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        return String::from_utf16_lossy(&units);
+    }
+    let b = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    String::from_utf8_lossy(b).into_owned()
+}
+
+/// État d'une tâche planifiée lu dans sa définition XML (System32\Tasks) : `Task/Settings/Enabled`,
+/// absent signifiant activée. `None` si le fichier n'est pas une définition de tâche lisible.
+pub fn task_xml_enabled(bytes: &[u8]) -> Option<bool> {
+    let text = decode_windows_text(bytes);
+    // roxmltree refuse une déclaration « encoding="UTF-16" » une fois le texte décodé : on la retire.
+    let body = match (text.find("<?xml"), text.find("?>")) {
+        (Some(0), Some(end)) => &text[end + 2..],
+        _ => text.trim_start_matches('\u{feff}'),
+    };
+    let doc = roxmltree::Document::parse(body).ok()?;
+    let root = doc.root_element();
+    if root.tag_name().name() != "Task" {
+        return None;
+    }
+    let settings = root.children().find(|n| n.is_element() && n.tag_name().name() == "Settings");
+    let enabled = settings
+        .and_then(|s| s.children().find(|n| n.is_element() && n.tag_name().name() == "Enabled"))
+        .and_then(|n| n.text())
+        .map(|t| t.trim().eq_ignore_ascii_case("true"));
+    Some(enabled.unwrap_or(true))
+}
+
 #[cfg(windows)]
 mod task_cache {
     use super::*;
@@ -523,6 +555,28 @@ mod task_cache {
             }
         }
         let mut fresh = HashMap::new();
+        if Os::is_admin() {
+            // Lecture directe des définitions (lisibles en administrateur) : aucune requête PowerShell.
+            let tasks_dir = crate::core::common::Paths::system32_dir().join("Tasks");
+            paths.retain(|p| {
+                let rel = p.trim_start_matches('\\');
+                let file = tasks_dir.join(rel);
+                match std::fs::read(&file) {
+                    Ok(bytes) => match super::task_xml_enabled(&bytes) {
+                        Some(v) => {
+                            fresh.insert(p.to_ascii_lowercase(), Some(v));
+                            false
+                        }
+                        None => true,
+                    },
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        fresh.insert(p.to_ascii_lowercase(), None);
+                        false
+                    }
+                    Err(_) => true,
+                }
+            });
+        }
         if !paths.is_empty() {
             let quoted: Vec<String> = paths.iter().map(|p| Ps::quote(p)).collect();
             let script = format!(
@@ -910,5 +964,45 @@ impl TweakEngine {
             }
         }
         ok
+    }
+}
+
+#[cfg(test)]
+mod task_xml_tests {
+    use super::task_xml_enabled;
+
+    fn utf16(s: &str) -> Vec<u8> {
+        let mut v = vec![0xFF, 0xFE];
+        v.extend(s.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        v
+    }
+
+    const TASK: &str = r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    {ENABLED}
+  </Settings>
+  <Actions Context="Author"><Exec><Command>%windir%\system32\compattelrunner.exe</Command></Exec></Actions>
+</Task>"#;
+
+    #[test]
+    fn reads_enabled_flag_from_settings_only() {
+        let off = TASK.replace("{ENABLED}", "<Enabled>false</Enabled>");
+        assert_eq!(task_xml_enabled(&utf16(&off)), Some(false));
+        let on = TASK.replace("{ENABLED}", "<Enabled>true</Enabled>");
+        assert_eq!(task_xml_enabled(&utf16(&on)), Some(true));
+        // Absent : la tâche est active par défaut, même si un déclencheur porte son propre <Enabled>.
+        let default = TASK.replace("{ENABLED}", "");
+        assert_eq!(task_xml_enabled(&utf16(&default)), Some(true));
+        assert_eq!(task_xml_enabled(off.as_bytes()), Some(false));
+    }
+
+    #[test]
+    fn rejects_non_task_files() {
+        assert_eq!(task_xml_enabled(b"pas du xml"), None);
+        assert_eq!(task_xml_enabled(&utf16("<Autre><Settings><Enabled>false</Enabled></Settings></Autre>")), None);
+        assert_eq!(task_xml_enabled(&[]), None);
     }
 }

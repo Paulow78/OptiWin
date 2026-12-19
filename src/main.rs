@@ -78,6 +78,7 @@ fn main() {
         Os::showcase_admin();
     }
 
+    crate::core::cached::warm_boot();
     let code = gui::run(screenshot_dir, val("--theme"), has("--after-update"));
     if has("--screenshot") {
         let _ = fs::remove_dir_all(Paths::data());

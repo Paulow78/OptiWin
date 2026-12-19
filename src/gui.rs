@@ -203,6 +203,13 @@ mod win_gui {
                 let body = msg.body();
                 if body == "__READY__" {
                     Perf::mark("premier rendu de l'accueil");
+                    // Les pages secondaires se préparent pendant que l'utilisateur lit l'accueil.
+                    static WARMED: std::sync::Once = std::sync::Once::new();
+                    WARMED.call_once(|| {
+                        let _ = std::thread::Builder::new()
+                            .name("warm-pages".into())
+                            .spawn(crate::core::cached::warm_pages);
+                    });
                     if is_shot_flag {
                         let _ = shot_proxy.send_event(UserEvent::StartScreenshots);
                     }

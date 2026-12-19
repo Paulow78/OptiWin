@@ -40,6 +40,7 @@ windows = { version = "0.62", features = [
     "Win32_System_SystemInformation",
     "Win32_System_Power",
     "Win32_System_Threading",
+    "Win32_System_TpmBaseServices",
     "Win32_System_Console",
     "Win32_System_Registry",
     "Win32_System_Diagnostics_ToolHelp",
@@ -68,3 +69,31 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Le binaire reste compact (opt-level "z"), mais les quelques crates qui font du calcul intensif
+# (décodage du fond d'écran, empreintes SHA des ISO/APK, zip, expressions régulières) sont compilées
+# pour la vitesse : le décodage d'un fond d'écran 4K passe de plusieurs secondes à quelques centaines de ms.
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.zune-core]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+[profile.release.package.crc32fast]
+opt-level = 3
+[profile.release.package.adler2]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.sha1]
+opt-level = 3
+[profile.release.package.regex-automata]
+opt-level = 3

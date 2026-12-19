@@ -102,30 +102,23 @@ impl Memo {
         fresh
     }
 
-    /// Calcule la valeur si elle manque ou a expiré, sans rien renvoyer (préchauffage).
-    pub fn warm<T, F>(key: &'static str, ttl: Duration, f: F)
+    /// Valeur en cache encore valide, sans jamais calculer ni attendre un calcul en cours.
+    pub fn peek<T>(key: &'static str, ttl: Duration) -> Option<T>
     where
         T: Clone + Send + Sync + 'static,
-        F: FnOnce() -> T,
     {
-        let _ = Self::get(key, ttl, f);
+        let slot = Self::slot(key);
+        let g = slot.value.try_lock().ok()?;
+        let (at, v) = g.as_ref()?;
+        if at.elapsed() > ttl {
+            return None;
+        }
+        v.downcast_ref::<T>().cloned()
     }
 
     pub fn invalidate(key: &'static str) {
         let slot = Self::slot(key);
         *slot.value.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    }
-
-    pub fn invalidate_all() {
-        let slots: Vec<Arc<Slot>> = SLOTS
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .values()
-            .cloned()
-            .collect();
-        for s in slots {
-            *s.value.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        }
     }
 }
 
@@ -149,6 +142,17 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 2);
         assert_eq!(Memo::get("test.memo.a", Duration::ZERO, f), 42);
         assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn memo_peek_never_computes() {
+        let key = "test.peek";
+        assert_eq!(Memo::peek::<u32>(key, Duration::from_secs(60)), None);
+        let _ = Memo::get(key, Duration::from_secs(60), || 7u32);
+        assert_eq!(Memo::peek::<u32>(key, Duration::from_secs(60)), Some(7));
+        assert_eq!(Memo::peek::<String>(key, Duration::from_secs(60)), None);
+        Memo::invalidate(key);
+        assert_eq!(Memo::peek::<u32>(key, Duration::from_secs(60)), None);
     }
 
     #[test]
