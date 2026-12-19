@@ -1,6 +1,42 @@
 # Journal des versions
 
-Le numéro de version suit la date : `26.12.2` est la deuxième version publiée en décembre 2026. Jusqu'à la 26.11.1, l'application s'appelait OptiWin.
+Le numéro de version suit la date : `26.12.3` est la troisième version publiée en décembre 2026. Jusqu'à la 26.11.1, l'application s'appelait OptiWin.
+
+## 26.12.3
+
+### Démarrage et pages nettement plus rapides
+
+Mesures sur la machine Windows de l'intégration continue (même procédure, avant et après) :
+
+| Étape | 26.12.2 | 26.12.3 |
+|---|---|---|
+| Accueil affiché, profil WebView2 déjà initialisé | 7,5 s | 2,7 s |
+| Commande `boot_info` | 3,7 à 7,5 s | 0 ms |
+| Accueil (`home_data`) | 1,0 à 1,5 s | 1 à 4 ms |
+| Diagnostic | 6,1 s | 8 ms |
+| Outils | 3,6 s | < 1 ms |
+| USB et ISO | 3,1 s | < 1 ms |
+| Nettoyer, Démarrage, Applications | 0,4 à 1,5 s | < 1 ms une fois préchauffé |
+
+- **Fiche système sans PowerShell** : cœurs physiques, modèle et type du disque système (requête directe au pilote), TPM (API TBS) sont lus nativement en quelques millisecondes. Seul l'état de santé du disque passe encore par le stockage Windows, en arrière-plan.
+- **Raccourcis du dossier Démarrage** lus directement (format `.lnk`) au lieu d'un PowerShell par raccourci, et état des tâches planifiées lu dans le registre.
+- **Préchauffage** : dès le lancement, avant même que la fenêtre ne s'affiche, OptiTech prépare la fiche système, la palette du fond d'écran et l'état des réglages. Une fois l'accueil affiché, les pages secondaires se préparent en arrière-plan.
+- **Cache intelligent** : les lectures lentes (réseau, journaux, disques, clés USB, winget, applications installées, plans d'alimentation) sont gardées quelques dizaines de secondes et oubliées dès qu'une action modifie l'état. F5 ou *Actualiser* relit tout.
+- **Fond d'écran** : palette et miniature floutée mémorisées sur disque, l'image n'est redécodée que si elle change ; décodage compilé en mode optimisé.
+- **Interface** : thème, palette et droits injectés dans la page dès sa création (plus de flash sombre en mode clair), accueil chargé en parallèle du démarrage, retour instantané sur une page déjà vue, squelettes de chargement à la place du spinner.
+
+### Nouvelle interface « verre Fluent »
+
+- **Plus aucun flou calculé en direct** : les cartes n'utilisent plus `backdrop-filter` et le fond n'a plus de `filter: blur()` plein écran. Le fond est flou par construction (dégradés teintés + miniature floutée une fois par Rust), les surfaces translucides gardent l'effet verre sans coût au défilement.
+- **Hiérarchie claire** : navigation posée sur le fond avec indicateur d'accent, contenu sur une couche à coin arrondi, cartes sobres à filet fin. Les lignes à l'intérieur d'une carte ne sont plus encadrées (séparateurs fins), les réglages hors carte sont des cartes de réglage comme dans les Paramètres de Windows 11.
+- **Composants revus** : boutons pleins à l'accent, onglets en contrôle segmenté, interrupteurs style Windows 11, pastilles discrètes, typographie Segoe UI Variable et chiffres tabulaires, fenêtres modales avec pied de page, notifications à liseré coloré.
+- **Accueil repensé** : bouton « Appliquer le profil » dans la carte du score, compteurs avec icônes, jauge d'occupation du disque, recommandations à plat, accès rapides vers Personnaliser, Téléphone, Téléviseur et Diagnostic.
+- **Fenêtre** : couleur de fond adaptée au thème dès l'ouverture.
+
+### Fiabilité
+
+- Nouveaux auto-tests : lecture native des disques (descripteur de stockage), raccourcis `.lnk` (ANSI, Unicode, variables d'environnement, chemin relatif, fichiers corrompus), XML des tâches planifiées, cache mémoire concurrent, temps de la fiche système et du cache de palette.
+- Mesure du chargement intégrée : chaque capture automatique produit un fichier `timings.txt` (étapes du démarrage et durée de chaque commande).
 
 ## 26.12.2
 

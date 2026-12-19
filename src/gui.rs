@@ -176,11 +176,24 @@ mod win_gui {
         let shot_proxy = proxy.clone();
         let is_shot_flag = is_shot;
 
-        let init_script = format!(
-            "window.__OPTITECH_BOOT = {{ afterUpdate: {}, screenshotMode: {} }};",
-            if after_update { "true" } else { "false" },
-            if is_shot { "true" } else { "false" }
-        );
+        // Tout ce qu'il faut pour peindre la première image sans attendre d'aller-retour IPC :
+        // thème, mode léger, droits, version et palette (déjà prête si le préchauffage a fini).
+        let lightweight = Store::setting("ui.lightweight").as_deref() == Some("1");
+        let boot = serde_json::json!({
+            "afterUpdate": after_update,
+            "screenshotMode": is_shot,
+            "dark": is_dark,
+            "lightweight": lightweight,
+            "admin": crate::core::common::Os::is_admin(),
+            "version": APP_VERSION,
+            "palette": WallpaperTheme::peek(is_dark, lightweight),
+        });
+        Perf::mark(if boot["palette"].is_null() {
+            "palette pas encore prête à la création de la page"
+        } else {
+            "palette injectée dans la page"
+        });
+        let init_script = format!("window.__OPTITECH_BOOT = {};", boot);
 
         let webview = match WebViewBuilder::new_with_web_context(&mut web_context)
             .with_custom_protocol("optitech".to_string(), move |_wv_id, req| {
@@ -225,7 +238,7 @@ mod win_gui {
                 }
                 ipc::handle_message(body, ipc_emit.clone(), ipc_theme.clone());
             })
-            .with_background_color((6, 9, 18, 255))
+            .with_background_color(if is_dark { (11, 14, 20, 255) } else { (238, 241, 246, 255) })
             .with_url("http://optitech.localhost/index.html")
             .build(&window)
         {

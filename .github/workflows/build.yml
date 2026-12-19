@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de release à créer sur ce commit, ex. v26.12.2 (vide : compilation et tests seulement)"
+        description: "Tag de release à créer sur ce commit, ex. v26.12.3 (vide : compilation et tests seulement)"
         required: false
         default: ''
       captures:

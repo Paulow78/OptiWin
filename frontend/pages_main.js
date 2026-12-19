@@ -1,20 +1,27 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   OptiTech 26.12.2 — Pages 1–6 : Accueil, Optimiser, Personnalisation,
+   OptiTech 26.12.3 — Pages 1–6 : Accueil, Optimiser, Personnalisation,
    Nettoyer, Démarrage, Applications
    ═══════════════════════════════════════════════════════════════════════ */
 
 function renderSparklineSvg(values, colorVar) {
   const max = 100;
-  const w = 240, h = 42;
+  const w = 240, h = 46;
   const pts = values.map((v, i) => {
     const x = (i / Math.max(1, values.length - 1)) * w;
-    const y = h - (Math.max(0, Math.min(max, v)) / max) * (h - 4) - 2;
+    const y = h - 3 - (Math.max(0, Math.min(max, v)) / max) * (h - 8);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   const area = `0,${h} ${pts.join(' ')} ${w},${h}`;
+  const gid = 'spark' + colorVar.replace(/[^a-z0-9]/gi, '');
   return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <polygon points="${area}" fill="color-mix(in srgb, var(${colorVar}) 18%, transparent)" />
-    <polyline points="${pts.join(' ')}" fill="none" stroke="var(${colorVar})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <defs>
+      <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" style="stop-color:var(${colorVar});stop-opacity:0.30" />
+        <stop offset="100%" style="stop-color:var(${colorVar});stop-opacity:0" />
+      </linearGradient>
+    </defs>
+    <polygon points="${area}" style="fill:url(#${gid})" />
+    <polyline points="${pts.join(' ')}" style="fill:none;stroke:var(${colorVar});stroke-width:2;stroke-linejoin:round;stroke-linecap:round" vector-effect="non-scaling-stroke" />
   </svg>`;
 }
 
@@ -68,21 +75,23 @@ function wireTweakSwitches(root, onToggled) {
 
 // ─────────────────────────── 1. ACCUEIL ───────────────────────────
 App.pages.home = async function (root) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div><p class="muted">Analyse rapide du PC…</p></div>`;
-  const data = await api('home_data', { fast: !!window.__OPTITECH_BOOT?.screenshotMode });
+  root.innerHTML = skeleton('Analyse rapide du PC…');
+  const data = await pageData('home_data', { fast: !!window.__OPTITECH_BOOT?.screenshotMode }, 15000);
   const h = data.health;
   const s = data.sys;
   const circ = 2 * Math.PI * 56;
   const dashOffset = circ * (1 - h.score / 100);
+  const healthKnown = s.disk_health && s.disk_health !== 'Inconnue';
+  const profileDone = data.recommended_missing === 0;
+  const insightLabel = (lvl) => (lvl === 'bad' ? 'Important' : lvl === 'warn' ? 'À voir' : lvl === 'ok' ? 'OK' : 'Info');
 
   root.innerHTML = `
     <div class="page-head">
       <div>
         <h1 class="page-title">Tableau de bord</h1>
-        <p class="page-sub">${esc(s.machine)} · ${esc(s.os_name)} ${esc(s.os_version)} (build ${s.build}.${s.ubr})</p>
+        <p class="page-sub">${esc(s.machine)} · ${esc(s.os_name)} ${esc(s.os_version)} · build ${s.build}.${s.ubr}</p>
       </div>
       <div class="row-actions">
-        <button class="btn btn-primary" id="home-btn-profile">${ico('sliders')} Appliquer le profil « ${esc(data.recommended_name)} »</button>
         <button class="btn" id="home-btn-clean">${ico('sparkles')} Nettoyer</button>
       </div>
     </div>
@@ -93,8 +102,8 @@ App.pages.home = async function (root) {
           <svg viewBox="0 0 132 132">
             <defs>
               <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="var(--accent)"/>
-                <stop offset="100%" stop-color="var(--accent2)"/>
+                <stop offset="0%" style="stop-color:var(--accent)" />
+                <stop offset="100%" style="stop-color:var(--accent2)" />
               </linearGradient>
             </defs>
             <circle class="ring-track" cx="66" cy="66" r="56"></circle>
@@ -102,64 +111,66 @@ App.pages.home = async function (root) {
           </svg>
           <div class="ring-center">
             <div class="ring-num">${h.score}</div>
-            <div class="ring-lbl">/ 100</div>
+            <div class="ring-lbl">sur 100</div>
           </div>
         </div>
-        <div>
-          <span class="badge badge-accent">Profil conseillé : ${esc(data.recommended_name)}</span>
-          <h2 style="margin:6px 0 4px;font-size:20px">${esc(h.verdict)}</h2>
-          <p class="muted" style="margin:0 0 10px">${esc(data.recommended_reason)}</p>
-          <div class="row">
-            <span class="badge badge-neutral">${data.recommended_missing} réglages conseillés restants</span>
-            <span class="badge badge-neutral">${data.startup_on} programmes au démarrage</span>
-            <span class="badge badge-neutral">${data.backups_count} réglages sauvegardés</span>
+        <div class="hero-main">
+          <span class="badge badge-accent">${ico('shield')} Profil conseillé : ${esc(data.recommended_name)}</span>
+          <h2 class="hero-title">${esc(h.verdict)}</h2>
+          <p class="hero-reason">${esc(data.recommended_reason)}</p>
+          <div class="chip-row">
+            <span class="badge ${profileDone ? 'badge-ok' : 'badge-neutral'}">${profileDone ? 'Profil entièrement appliqué' : `${data.recommended_missing} réglages conseillés restants`}</span>
+            <span class="badge badge-neutral">${data.startup_on} au démarrage</span>
+            <span class="badge badge-neutral">${data.backups_count} sauvegardes</span>
             ${data.weekly_active ? '<span class="badge badge-ok">Entretien auto actif</span>' : ''}
           </div>
         </div>
-        <div class="stack-sm" style="min-width:165px">
-          <button class="btn btn-sm" id="home-go-perso">${ico('palette')} Personnaliser</button>
-          <button class="btn btn-sm" id="home-go-phone">${ico('smartphone')} Smartphone</button>
-          <button class="btn btn-sm" id="home-go-tv">${ico('tv')} Téléviseur TV</button>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="home-btn-profile">${ico('sliders')} ${profileDone ? 'Revoir le profil' : 'Appliquer le profil'}</button>
+          <button class="btn" id="home-btn-optimize">${ico('grid')} Tous les réglages</button>
         </div>
       </div>
 
       <div class="grid-3">
         <div class="glass-card meter-card">
           <div class="meter-head">
-            <span class="muted">Processeur</span>
+            <span>${ico('cpu')} Processeur</span>
             <span class="meter-val" id="m-cpu-val">— %</span>
           </div>
           <div id="m-cpu-spark">${renderSparklineSvg(App.cpuSeries, '--accent')}</div>
-          <div class="muted small mt-8">${esc(s.cpu)}</div>
+          <div class="meter-foot truncate" title="${esc(s.cpu)}">${esc(s.cpu)}</div>
         </div>
         <div class="glass-card meter-card">
           <div class="meter-head">
-            <span class="muted">Mémoire vive</span>
+            <span>${ico('memory')} Mémoire vive</span>
             <span class="meter-val" id="m-ram-val">${data.ram_pct} %</span>
           </div>
           <div id="m-ram-spark">${renderSparklineSvg(App.ramSeries, '--accent2')}</div>
-          <div class="muted small mt-8" id="m-ram-sub">${esc(data.ram_used_text)} / ${esc(data.ram_total_text)}</div>
+          <div class="meter-foot" id="m-ram-sub">${esc(data.ram_used_text)} utilisés sur ${esc(data.ram_total_text)}</div>
         </div>
         <div class="glass-card meter-card">
           <div class="meter-head">
-            <span class="muted">Disque système</span>
+            <span>${ico('drive')} Disque système</span>
             <span class="meter-val">${esc(data.disk_free_text)}</span>
           </div>
-          <div class="muted small">Libres sur ${esc(data.disk_total_text)} · ${esc(s.disk_type)} (${esc(s.disk_health)})</div>
-          <div class="muted small mt-8" id="m-uptime">Allumé depuis : ${esc(data.uptime_text)}</div>
-          ${data.last_cleanup ? `<div class="muted small">Dernier nettoyage : ${esc(data.last_cleanup)}</div>` : ''}
+          <div class="muted small">libres sur ${esc(data.disk_total_text)}</div>
+          <div class="meter-bar"><div style="width:${Math.max(2, Math.min(100, data.disk_used_pct || 0))}%"></div></div>
+          <div class="meter-foot">
+            <div>${esc(s.disk_type)}${healthKnown ? ` · santé ${esc(s.disk_health.toLowerCase())}` : ''}</div>
+            <div id="m-uptime">Allumé depuis ${esc(data.uptime_text)}</div>
+          </div>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="glass-card">
-          <h3>Recommandations mesurées</h3>
-          <div class="item-list mt-8">
+          <div class="card-head"><h3>Recommandations</h3><span class="muted small">mesurées sur ce PC</span></div>
+          <div class="item-list">
             ${h.insights.map((ins) => `
               <div class="item-row">
                 <div class="item-main">
                   <div class="item-title">
-                    <span class="badge badge-${esc(ins.level)}">${ins.level === 'bad' ? 'Important' : ins.level === 'warn' ? 'À voir' : ins.level === 'ok' ? 'OK' : 'Info'}</span>
+                    <span class="badge badge-${esc(ins.level)}">${insightLabel(ins.level)}</span>
                     <span>${esc(ins.title)}</span>
                   </div>
                   <div class="item-desc">${esc(ins.detail)}</div>
@@ -171,34 +182,36 @@ App.pages.home = async function (root) {
         </div>
 
         <div class="glass-card">
-          <h3>Fiche technique & batteries</h3>
-          <div class="facts-grid mt-8">
-            <div class="fact-row"><span>Processeur</span><span>${s.cores} cœurs / ${s.threads} threads</span></div>
+          <div class="card-head"><h3>Fiche technique</h3>${data.last_cleanup ? `<span class="muted small">Nettoyé : ${esc(data.last_cleanup)}</span>` : ''}</div>
+          <div class="facts-grid">
+            <div class="fact-row"><span>Processeur</span><span>${s.cores} cœurs · ${s.threads} threads</span></div>
             <div class="fact-row"><span>Carte graphique</span><span>${esc(s.gpu)}</span></div>
             <div class="fact-row"><span>Disque principal</span><span>${esc(s.disk_model)}</span></div>
             <div class="fact-row"><span>Micrologiciel</span><span>${s.is_uefi ? 'UEFI' : 'BIOS'} · Secure Boot ${s.secure_boot ? 'actif' : 'inactif'}</span></div>
-            <div class="fact-row"><span>TPM</span><span>${s.tpm_major ? 'Version ' + s.tpm_major : 'Non détecté'}</span></div>
+            <div class="fact-row"><span>TPM</span><span>${s.tpm_major ? 'Version ' + s.tpm_major + '.0' : 'Non détecté'}</span></div>
             <div class="fact-row"><span>Installé le</span><span>${esc(s.installed_on || '—')}</span></div>
           </div>
-          ${data.battery ? `<div class="mt-12"><span class="badge badge-info">Batterie PC : ${esc(data.battery.text)}</span></div>` : ''}
-          ${(data.wireless || []).length > 0 ? `
-            <div class="mt-12">
-              <h4>Périphériques sans fil</h4>
-              <div class="row mt-8">
-                ${data.wireless.map((w) => `<span class="badge badge-${esc(w.level)}">${ico('bluetooth')} ${esc(w.name)} · ${esc(w.percent_text)}</span>`).join('')}
-              </div>
+          ${data.battery || (data.wireless || []).length > 0 ? `
+            <div class="chip-row mt-12">
+              ${data.battery ? `<span class="badge badge-info">Batterie : ${esc(data.battery.text)}</span>` : ''}
+              ${(data.wireless || []).map((w) => `<span class="badge badge-${esc(w.level)}">${ico('bluetooth')} ${esc(w.name)} · ${esc(w.percent_text)}</span>`).join('')}
             </div>
           ` : ''}
         </div>
+      </div>
+
+      <div class="quick-grid">
+        <button class="quick-tile" data-nav="personalize"><span class="quick-ico">${ico('palette')}</span><span><b>Personnaliser</b><span class="muted">Apparence et confort</span></span></button>
+        <button class="quick-tile" data-nav="phone"><span class="quick-ico">${ico('smartphone')}</span><span><b>Téléphone</b><span class="muted">Alléger un Android</span></span></button>
+        <button class="quick-tile" data-nav="tv"><span class="quick-ico">${ico('tv')}</span><span><b>Téléviseur</b><span class="muted">Android TV plus fluide</span></span></button>
+        <button class="quick-tile" data-nav="diagnostic"><span class="quick-ico">${ico('activity')}</span><span><b>Diagnostic</b><span class="muted">Mesures avant / après</span></span></button>
       </div>
     </div>
   `;
 
   document.getElementById('home-btn-profile').onclick = () => openProfilePlan(data.recommended_profile);
   document.getElementById('home-btn-clean').onclick = () => navigate('clean');
-  document.getElementById('home-go-perso').onclick = () => navigate('personalize');
-  document.getElementById('home-go-phone').onclick = () => navigate('phone');
-  document.getElementById('home-go-tv').onclick = () => navigate('tv');
+  document.getElementById('home-btn-optimize').onclick = () => navigate('optimize');
   root.querySelectorAll('[data-nav]').forEach((b) => (b.onclick = () => navigate(b.dataset.nav)));
 
   const pollMeters = async () => {
@@ -218,8 +231,8 @@ App.pages.home = async function (root) {
       if (!cv) return;
       cv.textContent = `${Math.round(m.cpu)} %`;
       document.getElementById('m-ram-val').textContent = `${m.ram_pct} %`;
-      document.getElementById('m-ram-sub').textContent = `${m.ram_used} / ${m.ram_total}`;
-      document.getElementById('m-uptime').textContent = `Allumé depuis : ${m.uptime}`;
+      document.getElementById('m-ram-sub').textContent = `${m.ram_used} utilisés sur ${m.ram_total}`;
+      document.getElementById('m-uptime').textContent = `Allumé depuis ${m.uptime}`;
       document.getElementById('m-cpu-spark').innerHTML = renderSparklineSvg(App.cpuSeries, '--accent');
       document.getElementById('m-ram-spark').innerHTML = renderSparklineSvg(App.ramSeries, '--accent2');
     } catch {}
@@ -230,8 +243,8 @@ App.pages.home = async function (root) {
 
 // ─────────────────────────── 2. OPTIMISER ───────────────────────────
 App.pages.optimize = async function (root, _tab, searchHint = '') {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
-  const data = await api('tweaks_list');
+  root.innerHTML = skeleton();
+  const data = await pageData('tweaks_list', {}, 60000);
   App.tweaksCache = data.tweaks;
 
   let activeCat = 'Tous';
@@ -344,8 +357,8 @@ App.pages.optimize = async function (root, _tab, searchHint = '') {
 
 // ─────────────────────────── 3. PERSONNALISATION ───────────────────────────
 App.pages.personalize = async function (root, initialTab = 0) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
-  const data = await api('personalize_data');
+  root.innerHTML = skeleton();
+  const data = await pageData('personalize_data', {}, 60000);
   let tab = initialTab;
 
   const render = () => {
@@ -554,8 +567,8 @@ App.pages.personalize = async function (root, initialTab = 0) {
 
 // ─────────────────────────── 4. NETTOYER ───────────────────────────
 App.pages.clean = async function (root, initialTab = 0) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
-  const data = await api('clean_catalog');
+  root.innerHTML = skeleton();
+  const data = await pageData('clean_catalog', {}, 60000);
   let tab = initialTab;
   let cats = data.categories;
   let diskResult = null;
@@ -819,8 +832,8 @@ App.pages.clean = async function (root, initialTab = 0) {
 
 // ─────────────────────────── 5. DÉMARRAGE ───────────────────────────
 App.pages.startup = async function (root) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
-  let items = (await api('startup_list')).items;
+  root.innerHTML = skeleton();
+  let items = (await pageData('startup_list', {}, 30000)).items;
   let query = '';
 
   const render = () => {
@@ -888,8 +901,8 @@ App.pages.startup = async function (root) {
 
 // ─────────────────────────── 6. APPLICATIONS ───────────────────────────
 App.pages.apps = async function (root, initialTab = 0, packHint = '') {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
-  const data = await api('apps_data');
+  root.innerHTML = skeleton();
+  const data = await pageData('apps_data', {}, 60000);
   let tab = initialTab;
   let selectedSoft = new Set(packHint ? (data.packs[packHint] || []) : []);
   let upgrades = null;

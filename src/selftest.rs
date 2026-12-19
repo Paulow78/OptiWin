@@ -452,7 +452,11 @@ pub fn run(log_path: Option<&str>) -> i32 {
     let v_cur = Updater::current();
     r.check(
         "Updater version & comparaison",
-        v_cur.major == 26 && v_cur.minor == 12 && v_cur.patch == 2 && Updater::is_newer(v_cur, v_old),
+        Updater::parse_tag(&format!("v{}", APP_VERSION))
+            .map(|v| (v.major, v.minor, v.patch) == (v_cur.major, v_cur.minor, v_cur.patch))
+            .unwrap_or(false)
+            && (v_cur.major, v_cur.minor) == (26, 12)
+            && Updater::is_newer(v_cur, v_old),
         &format!("cur={:?}", v_cur),
     );
     r.check(

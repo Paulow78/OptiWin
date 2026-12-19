@@ -62,11 +62,9 @@ pub fn ventoy_keys() -> Vec<String> {
     Memo::get(VENTOY, secs(20), Multiboot::existing_keys)
 }
 
-/// Liste des disques à relire (bouton Actualiser, fin d'écriture d'une clé).
+/// Liste des disques à relire (fin d'écriture d'une clé).
 pub fn invalidate_usb() {
-    Memo::invalidate(USB_DISKS);
-    Memo::invalidate(USB_DISKS_EXT);
-    Memo::invalidate(VENTOY);
+    invalidate_for("usb_data");
 }
 
 pub fn network() -> Vec<NetAdapterRow> {
@@ -103,6 +101,22 @@ pub fn clean_estimate_ready() -> Option<i64> {
     Memo::peek(CLEAN_ESTIMATE, CLEAN_TTL)
 }
 
+/// F5 / Actualiser : oublie les lectures dont dépend la page demandée.
+pub fn invalidate_for(cmd: &str) {
+    let keys: &[&'static str] = match cmd {
+        "home_data" => &[STARTUP, WIRELESS],
+        "startup_list" => &[STARTUP],
+        "apps_data" => &[APPX, WINGET],
+        "usb_data" => &[USB_DISKS, USB_DISKS_EXT, VENTOY],
+        "diagnostic_data" => &[NETWORK, CRASHES, DISK_HEALTH, WIRELESS],
+        "tools_data" => &[NETWORK, POWER, WIN11],
+        _ => &[],
+    };
+    for k in keys {
+        Memo::invalidate(k);
+    }
+}
+
 /// Préchauffage lancé au démarrage, avant même la création de la fenêtre : tout ce dont
 /// l'accueil a besoin (fiche système, palette du fond d'écran, état des réglages) est prêt
 /// quand WebView2 a fini de s'initialiser, ce qui prend à lui seul une à plusieurs secondes.
@@ -130,25 +144,35 @@ pub fn warm_boot() {
     });
 }
 
-/// Préchauffage des pages secondaires, lancé une fois l'accueil affiché.
-/// Deux files en parallèle au plus, pour ne pas charger un petit PC pendant qu'on l'utilise.
+/// Préchauffage des pages secondaires, lancé peu après l'affichage de l'accueil.
+/// Trois files rangées dans l'ordre des pages ; chaque lecture lente (PowerShell, winget) n'est faite
+/// qu'une fois, et une page ouverte pendant le préchauffage attend simplement le même résultat.
 pub fn warm_pages() {
-    let a = std::thread::Builder::new().name("warm-a".into()).spawn(|| {
-        let _ = startup();
-        let _ = network();
-        let _ = power_plans();
-        let _ = winget_available();
-        let _ = appx();
-        let _ = crashes();
-    });
-    let b = std::thread::Builder::new().name("warm-b".into()).spawn(|| {
-        let _ = clean_estimate();
-        let _ = win11();
-        let _ = disk_health();
-        let _ = usb_disks(false);
-        let _ = ventoy_keys();
-    });
-    for h in [a, b].into_iter().flatten() {
+    std::thread::sleep(Duration::from_millis(600));
+    let lanes: [(&str, fn()); 3] = [
+        ("warm-apps", || {
+            let _ = startup();
+            let _ = winget_available();
+            let _ = appx();
+            let _ = power_plans();
+        }),
+        ("warm-clean-usb", || {
+            let _ = clean_estimate();
+            let _ = usb_disks(false);
+            let _ = ventoy_keys();
+        }),
+        ("warm-diag", || {
+            let _ = network();
+            let _ = win11();
+            let _ = crashes();
+            let _ = disk_health();
+        }),
+    ];
+    let handles: Vec<_> = lanes
+        .into_iter()
+        .filter_map(|(name, f)| std::thread::Builder::new().name(name.into()).spawn(f).ok())
+        .collect();
+    for h in handles {
         let _ = h.join();
     }
     crate::core::perf::Perf::mark("préchauffage des pages terminé");

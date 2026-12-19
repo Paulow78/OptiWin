@@ -4,18 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OptiTech</title>
+  <script>
+    /* Thème appliqué avant la première image : pas de flash sombre en mode clair. */
+    (function () {
+      var b = window.__OPTITECH_BOOT || {};
+      var d = document.documentElement;
+      if (b.dark === false) d.setAttribute('data-theme', 'light');
+      if (b.lightweight) d.setAttribute('data-lightweight', '1');
+    })();
+  </script>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- Couches d'ambiance Apple Liquid Glass (fond d'écran flouté + 5 halos adaptatifs) -->
+  <!-- Fond : dégradés teintés par le fond d'écran + miniature déjà floutée par Rust -->
   <div class="bg-stage" aria-hidden="true">
     <div id="bg-wallpaper" class="bg-wallpaper"></div>
     <div class="bg-veil"></div>
-    <div class="halo halo-a"></div>
-    <div class="halo halo-b"></div>
-    <div class="halo halo-c"></div>
-    <div class="halo halo-d"></div>
-    <div class="halo halo-e"></div>
   </div>
 
   <div class="app-shell">
@@ -30,7 +34,7 @@
         </div>
         <div class="brand-info">
           <div class="brand-name">OptiTech</div>
-          <div class="brand-sub" id="brand-version">v26.12.2 · Rust</div>
+          <div class="brand-sub" id="brand-version">v26.12.3</div>
         </div>
       </div>
 
@@ -91,9 +95,13 @@
       </div>
 
       <div id="page-root" class="page-root">
-        <div class="loading-center">
-          <div class="spinner"></div>
-          <p class="muted">Initialisation d'OptiTech…</p>
+        <div class="page-mount">
+          <div class="skel-page" aria-busy="true">
+            <div class="skel skel-title"></div>
+            <div class="skel skel-sub"></div>
+            <div class="skel skel-block" style="height:180px;margin-top:0"></div>
+            <div class="skel-grid" style="margin-top:14px"><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div></div>
+          </div>
         </div>
       </div>
     </main>

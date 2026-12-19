@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   OptiTech 26.12.2 — Pages 7–13 : Téléviseur, Téléphone, Réinstaller,
+   OptiTech 26.12.3 — Pages 7–13 : Téléviseur, Téléphone, Réinstaller,
    USB & ISO, Diagnostic, Outils, Historique
    ═══════════════════════════════════════════════════════════════════════ */
 
@@ -526,9 +526,9 @@ App.pages.reinstall = async function (root) {
 
 // ─────────────────────────── 10. USB ET ISO ───────────────────────────
 App.pages.usb = async function (root, initialTab = 0) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
+  root.innerHTML = skeleton();
   let includeExt = false;
-  let data = await api('usb_data', { include_external: includeExt });
+  let data = await pageData('usb_data', { include_external: includeExt }, 15000);
   let tab = initialTab;
   let flashImg = '';
   let isoProbeDesc = '';
@@ -713,7 +713,7 @@ App.pages.usb = async function (root, initialTab = 0) {
     hydrateIcons(root);
     root.querySelectorAll('.tab-btn').forEach((b) => (b.onclick = () => { tab = Number(b.dataset.t); render(); }));
     document.getElementById('usb-refresh').onclick = async () => {
-      data = await api('usb_data', { include_external: includeExt });
+      data = await api('usb_data', { include_external: includeExt, refresh: true });
       render();
       toast('Liste USB actualisée.');
     };
@@ -844,8 +844,8 @@ App.pages.usb = async function (root, initialTab = 0) {
 
 // ─────────────────────────── 11. DIAGNOSTIC ───────────────────────────
 App.pages.diagnostic = async function (root) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div><p class="muted">Lecture des capteurs, disques et stabilité…</p></div>`;
-  const data = await api('diagnostic_data');
+  root.innerHTML = skeleton('Lecture des capteurs, disques et stabilité…');
+  const data = await pageData('diagnostic_data', {}, 10000);
   let cmpRows = [];
   let cmpNote = '';
   let aIdx = Math.max(0, data.metrics.length - 2);
@@ -1011,8 +1011,8 @@ App.pages.diagnostic = async function (root) {
 
 // ─────────────────────────── 12. OUTILS ───────────────────────────
 App.pages.tools = async function (root) {
-  root.innerHTML = `<div class="loading-center"><div class="spinner"></div></div>`;
-  const data = await api('tools_data');
+  root.innerHTML = skeleton();
+  const data = await pageData('tools_data', {}, 60000);
   let dnsList = data.dns_candidates;
   let dnsSum = data.dns_summary;
   let plans = data.power_plans;
@@ -1190,7 +1190,7 @@ App.pages.tools = async function (root) {
 
 // ─────────────────────────── 13. HISTORIQUE ───────────────────────────
 App.pages.history = async function (root) {
-  const data = await api('history_data');
+  const data = await pageData('history_data', {}, 30000);
   let query = '';
 
   const render = () => {

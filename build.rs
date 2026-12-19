@@ -18,12 +18,12 @@ fn main() {
     );
     res.set("OriginalFilename", "OptiTech.exe");
     res.set("InternalName", "OptiTech");
-    // Explicit 4-part FileVersion / ProductVersion = 26.12.2.0
-    let ver_u64: u64 = (26u64 << 48) | (12u64 << 32) | (2u64 << 16);
+    // Explicit 4-part FileVersion / ProductVersion = 26.12.3.0
+    let ver_u64: u64 = (26u64 << 48) | (12u64 << 32) | (3u64 << 16);
     res.set_version_info(winresource::VersionInfo::FILEVERSION, ver_u64);
     res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, ver_u64);
-    res.set("FileVersion", "26.12.2.0");
-    res.set("ProductVersion", "26.12.2");
+    res.set("FileVersion", "26.12.3.0");
+    res.set("ProductVersion", "26.12.3");
 
     if let Err(e) = res.compile() {
         eprintln!("winresource error: {e}");

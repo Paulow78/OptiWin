@@ -1,6 +1,6 @@
 [package]
 name = "optitech"
-version = "26.12.2"
+version = "26.12.3"
 edition = "2021"
 description = "OptiTech — Optimisation Windows, personnalisation Liquid Glass, TV Android, smartphone Android et clés USB bootables"
 license = "MIT"

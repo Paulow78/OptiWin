@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   OptiTech 26.12.2 — Core Frontend Bridge, Router, Modals & Icons
+   OptiTech 26.12.3 — Core Frontend Bridge, Router, Modals & Icons
    ═══════════════════════════════════════════════════════════════════════ */
 
 const ICONS = {
@@ -34,6 +34,7 @@ const ICONS = {
   folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
   bluetooth: '<polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>',
+  memory: '<rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="10" x2="10" y2="14"/><line x1="14" y1="10" x2="14" y2="14"/><line x1="18" y1="10" x2="18" y2="14"/><line x1="6" y1="18" x2="6" y2="21"/><line x1="18" y1="18" x2="18" y2="21"/>',
 };
 
 function ico(name) {
@@ -80,11 +81,63 @@ window.__optitechRecv = function (msg) {
 };
 
 function api(cmd, payload = {}) {
+  // Toute commande qui n'est pas une simple lecture peut changer l'état : les réponses mémorisées sont oubliées.
+  if (!READ_CMDS.has(cmd)) dropApiCache();
   const id = _rpcSeq++;
   return new Promise((resolve, reject) => {
     _rpcPending.set(id, { resolve, reject });
     window.ipc.postMessage(JSON.stringify({ id, cmd, payload }));
   });
+}
+
+// ─── Cache des lectures ───
+// Revenir sur une page déjà ouverte est instantané ; deux demandes simultanées partagent la même réponse.
+const READ_CMDS = new Set([
+  'boot_info', 'home_data', 'live_meters', 'tweaks_list', 'profile_preview', 'personalize_data',
+  'clean_catalog', 'startup_list', 'apps_data', 'usb_data', 'diagnostic_data', 'tools_data',
+  'history_data', 'tv_state', 'phone_state', 'usb_win_catalog', 'job_cancel', 'update_check',
+  'open_url', 'open_path', 'reveal_path', 'pick_file', 'pick_save', 'pick_folder',
+]);
+const _apiCache = new Map();
+
+function cachedApi(cmd, payload = {}, ttlMs = 30000) {
+  const key = cmd + ':' + JSON.stringify(payload);
+  const hit = _apiCache.get(key);
+  if (hit && performance.now() - hit.at < ttlMs) return hit.promise;
+  const promise = api(cmd, payload);
+  const entry = { at: performance.now(), promise };
+  _apiCache.set(key, entry);
+  promise.catch(() => {
+    if (_apiCache.get(key) === entry) _apiCache.delete(key);
+  });
+  return promise;
+}
+
+function dropApiCache() {
+  _apiCache.clear();
+}
+
+// Données d'une page : servies depuis le cache, sauf après F5 / Actualiser où Rust relit aussi ses propres caches.
+function pageData(cmd, payload = {}, ttlMs = 30000) {
+  if (!App.refresh) return cachedApi(cmd, payload, ttlMs);
+  const key = cmd + ':' + JSON.stringify(payload);
+  const promise = api(cmd, { ...payload, refresh: true });
+  _apiCache.set(key, { at: performance.now(), promise });
+  return promise;
+}
+
+// ─── Squelette de chargement (remplace le spinner plein écran) ───
+function skeleton(text = '', variant = 'cards') {
+  const cards = variant === 'list'
+    ? `<div class="skel-list">${'<div class="skel skel-row"></div>'.repeat(6)}</div>`
+    : `<div class="skel-grid">${'<div class="skel skel-card"></div>'.repeat(3)}</div>
+       <div class="skel skel-block"></div>`;
+  return `<div class="skel-page" aria-busy="true">
+    <div class="skel skel-title"></div>
+    <div class="skel skel-sub"></div>
+    ${cards}
+    ${text ? `<p class="skel-text">${esc(text)}</p>` : ''}
+  </div>`;
 }
 
 // ─── État global ───
@@ -270,6 +323,7 @@ function renderJobDoneUi(msg) {
 }
 
 function handleJobDone(msg) {
+  dropApiCache();
   const entry = _jobResolvers.get(msg.job_id);
   if (entry) {
     renderJobDoneUi(msg);
@@ -451,10 +505,11 @@ function renderPalette(q) {
 }
 
 // ─── Routeur ───
-async function navigate(page, subTab = 0, searchHint = '') {
+async function navigate(page, subTab = 0, searchHint = '', opts = {}) {
   const seq = ++App.navSeq;
   App.page = page;
   App.subTab = subTab;
+  App.refresh = !!opts.refresh;
   document.querySelectorAll('.nav-item').forEach((b) => {
     b.classList.toggle('active', b.dataset.page === page);
   });
@@ -536,9 +591,37 @@ window.__shot = async function (action, tab = 0, stepIdx = -1) {
   }
 };
 
+function applyAdminBadge(isAdmin) {
+  const badge = document.getElementById('admin-badge');
+  if (isAdmin) {
+    badge.className = 'badge badge-ok';
+    badge.textContent = 'Administrateur';
+    document.getElementById('btn-elevate').classList.add('hidden');
+  } else {
+    badge.className = 'badge badge-warn';
+    badge.textContent = 'Mode limité';
+    document.getElementById('btn-elevate').classList.remove('hidden');
+  }
+}
+
 // ─── Initialisation au démarrage ───
 window.addEventListener('DOMContentLoaded', async () => {
   hydrateIcons();
+
+  // L'état injecté par Rust à la création de la page permet de peindre tout de suite
+  // le bon thème, la bonne palette et le bon badge, sans attendre un aller-retour IPC.
+  const pre = window.__OPTITECH_BOOT || {};
+  const homeArgs = { fast: !!pre.screenshotMode };
+  const bootP = api('boot_info');
+  cachedApi('home_data', homeArgs, 15000).catch(() => {});
+  if (typeof pre.dark === 'boolean') {
+    App.isDark = pre.dark;
+    App.lightweight = !!pre.lightweight;
+    applyThemeAttrs();
+    if (pre.palette) applyPalette(pre.palette);
+    applyAdminBadge(!!pre.admin);
+    if (pre.version) document.getElementById('brand-version').textContent = `v${pre.version}`;
+  }
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.onclick = () => navigate(btn.dataset.page);
@@ -566,7 +649,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   };
 
   document.getElementById('btn-refresh').onclick = () => {
-    navigate(App.page, App.subTab);
+    dropApiCache();
+    navigate(App.page, App.subTab, '', { refresh: true });
     toast('Actualisé.');
   };
 
@@ -596,39 +680,31 @@ window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('btn-theme').click();
     } else if (e.key === 'F5') {
       e.preventDefault();
-      navigate(App.page, App.subTab);
+      dropApiCache();
+      navigate(App.page, App.subTab, '', { refresh: true });
     } else if (e.key === 'Escape') {
       document.getElementById('modal-palette').classList.add('hidden');
     }
   });
 
   try {
-    const boot = await api('boot_info');
+    const boot = await bootP;
     App.boot = boot;
     App.isDark = boot.is_dark;
     App.lightweight = boot.lightweight;
-    document.getElementById('brand-version').textContent = `v${boot.version} · Rust`;
-    const badge = document.getElementById('admin-badge');
-    if (boot.is_admin) {
-      badge.className = 'badge badge-ok';
-      badge.textContent = 'Administrateur';
-      document.getElementById('btn-elevate').classList.add('hidden');
-    } else {
-      badge.className = 'badge badge-warn';
-      badge.textContent = 'Mode limité';
-      document.getElementById('btn-elevate').classList.remove('hidden');
-    }
+    document.getElementById('brand-version').textContent = `v${boot.version}`;
+    applyAdminBadge(boot.is_admin);
     applyThemeAttrs();
     applyPalette(boot.palette);
 
-    // Précharge le catalogue de réglages pour la palette Ctrl+K
-    api('tweaks_list')
+    await navigate('home');
+
+    // Catalogue de réglages (palette Ctrl+K et page Optimiser), chargé une fois l'accueil affiché.
+    cachedApi('tweaks_list', {}, 60000)
       .then((d) => {
         App.tweaksCache = d.tweaks || [];
       })
       .catch(() => {});
-
-    await navigate('home');
 
     if (window.__OPTITECH_BOOT?.afterUpdate) {
       toast(`OptiTech est à jour : version ${boot.version}.`);

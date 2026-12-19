@@ -232,6 +232,23 @@ impl WallpaperTheme {
         .unwrap_or(true)
     }
 
+    /// Palette déjà calculée (mémoire), sans jamais décoder : sert à peindre la toute première
+    /// image de la fenêtre avec les bonnes couleurs. None si le préchauffage n'a pas encore fini.
+    pub fn peek(dark: bool, lightweight: bool) -> Option<WallpaperPaletteDto> {
+        let mode = Self::mode();
+        if mode != "wallpaper" {
+            return Some(Self::preset_palette(&mode, dark).to_dto(&mode, None));
+        }
+        let Some(path) = Self::current_wallpaper_path() else {
+            return Some(Self::fallback_with_accent(dark).to_dto(&mode, None));
+        };
+        let path_str = path.to_string_lossy().into_owned();
+        let meta = std::fs::metadata(&path).ok();
+        let mtime = meta.as_ref().and_then(|m| m.modified().ok());
+        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        Self::from_memory(&path_str, mtime, size, dark, lightweight, &mode)
+    }
+
     pub fn resolve(dark: bool, lightweight: bool) -> WallpaperPaletteDto {
         let mode = Self::mode();
         if mode != "wallpaper" {

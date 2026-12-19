@@ -185,6 +185,9 @@ fn dispatch(
     emit: EmitFn,
     on_theme_change: Arc<dyn Fn(bool) + Send + Sync>,
 ) -> Result<Value, String> {
+    if bool_arg(&p, "refresh", false) {
+        cached::invalidate_for(cmd);
+    }
     match cmd {
         // ─────────────── Boot & App Shell ───────────────
         "boot_info" => {
@@ -354,6 +357,7 @@ fn dispatch(
                 "ram_used_text": Fmt::size(ram_used),
                 "ram_total_text": Fmt::size(ram_total),
                 "disk_free_text": Fmt::size(free_d),
+                "disk_used_pct": if total_d > 0 { ((total_d - free_d) as f64 * 100.0 / total_d as f64).round() } else { 0.0 },
                 "disk_total_text": Fmt::size(total_d),
                 "uptime_text": Fmt::span(SysInfo::uptime()),
                 "last_cleanup": last_clean,
@@ -1323,9 +1327,6 @@ fn dispatch(
         // ─────────────── 10. USB et ISO ───────────────
         "usb_data" => {
             let include_ext = bool_arg(&p, "include_external", false);
-            if bool_arg(&p, "refresh", false) {
-                cached::invalidate_usb();
-            }
             let (disks, ventoy, (hop_checks, hop_exe)) = std::thread::scope(|sc| {
                 let d = sc.spawn(|| cached::usb_disks(include_ext));
                 let v = sc.spawn(cached::ventoy_keys);
@@ -1843,5 +1844,47 @@ fn pick_folder_dialog(title: &str) -> Value {
     {
         let _ = title;
         json!({ "path": null })
+    }
+}
+
+#[cfg(test)]
+mod ui_preview {
+    use super::*;
+
+    /// Écrit la réponse JSON des commandes de lecture dans $OPTITECH_DUMP_DIR, pour prévisualiser
+    /// l'interface dans un navigateur avec un faux pont IPC. Ne fait rien si la variable est absente.
+    #[test]
+    fn dump_read_commands_for_ui_preview() {
+        let Ok(dir) = std::env::var("OPTITECH_DUMP_DIR") else {
+            return;
+        };
+        let _ = std::fs::create_dir_all(&dir);
+        let emit: EmitFn = Arc::new(|_| {});
+        let theme: Arc<dyn Fn(bool) + Send + Sync> = Arc::new(|_| {});
+        let cmds: &[(&str, Value)] = &[
+            ("boot_info", json!({})),
+            ("home_data", json!({ "fast": true })),
+            ("live_meters", json!({})),
+            ("tweaks_list", json!({})),
+            ("profile_preview", json!({ "profile": "oldpc" })),
+            ("personalize_data", json!({})),
+            ("clean_catalog", json!({})),
+            ("startup_list", json!({})),
+            ("apps_data", json!({})),
+            ("usb_data", json!({})),
+            ("diagnostic_data", json!({})),
+            ("tools_data", json!({})),
+            ("history_data", json!({})),
+            ("tv_state", json!({})),
+            ("phone_state", json!({})),
+        ];
+        for (cmd, payload) in cmds {
+            let res = dispatch(cmd, payload.clone(), emit.clone(), theme.clone());
+            let v = match res {
+                Ok(v) => json!({ "ok": true, "data": v }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            };
+            let _ = std::fs::write(format!("{}/{}.json", dir, cmd), v.to_string());
+        }
     }
 }
