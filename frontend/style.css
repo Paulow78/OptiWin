@@ -572,6 +572,7 @@ select option { background: #101624; color: #F2F6FC; }
 .badge {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;

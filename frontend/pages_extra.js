@@ -902,8 +902,8 @@ App.pages.diagnostic = async function (root) {
                 <div class="item-main" style="overflow:hidden">
                   <div class="item-title" style="flex-wrap:nowrap">
                     <span class="truncate" title="${esc(p.name)}">${esc(p.name)}</span>
-                    ${p.count_text ? `<span class="muted small" style="flex-shrink:0">${esc(p.count_text)}</span>` : ''}
                   </div>
+                  ${p.count_text ? `<div class="item-desc">${esc(p.count_text)}</div>` : ''}
                 </div>
                 <div class="bar-mini"><div style="width:${Math.min(100, p.share)}%"></div></div>
                 <span class="mono" style="flex-shrink:0">${esc(p.mem_text)}</span>
