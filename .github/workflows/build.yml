@@ -13,6 +13,11 @@ on:
         description: "Tag de release à créer sur ce commit, ex. v26.12.2 (vide : compilation et tests seulement)"
         required: false
         default: ''
+      captures:
+        description: "Publier les captures d'écran sur la branche ci-captures"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -86,7 +91,7 @@ jobs:
       # Sur demande (« [captures] » dans le message du commit) : les captures sont poussées sur la branche
       # ci-captures, écrasée à chaque fois, pour pouvoir les relire et mettre à jour celles du site.
       - name: Publier les captures sur la branche ci-captures
-        if: contains(github.event.head_commit.message, '[captures]')
+        if: contains(github.event.head_commit.message, '[captures]') || inputs.captures
         continue-on-error: true
         shell: pwsh
         run: |
