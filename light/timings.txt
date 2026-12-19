@@ -1,0 +1,26 @@
+Temps depuis le lancement du processus, puis durée propre de chaque commande IPC.
+     7 ms  fiche système prête
+     8 ms  état des réglages lu (7 actifs)
+    72 ms  fenêtre créée
+    73 ms  palette pas encore prête à la création de la page
+   136 ms  palette du fond d'écran prête
+   611 ms  WebView2 créée
+   841 ms  santé du disque connue
+  1852 ms  ipc boot_info (0 ms)
+  1862 ms  ipc home_data (9 ms)
+  1868 ms  ipc live_meters (0 ms)
+  1934 ms  premier rendu de l'accueil
+  1937 ms  ipc tweaks_list (2 ms)
+  1944 ms  ipc live_meters (2 ms)
+  2997 ms  ipc profile_preview (0 ms)
+  3308 ms  ipc personalize_data (2 ms)
+  4325 ms  ipc clean_catalog (0 ms)
+  5337 ms  ipc startup_list (0 ms)
+  5672 ms  ipc apps_data (0 ms)
+  6362 ms  ipc tv_state (0 ms)
+  6679 ms  ipc phone_state (0 ms)
+  7315 ms  ipc usb_data (0 ms)
+  8651 ms  préchauffage des pages terminé
+  9523 ms  ipc diagnostic_data (13 ms)
+ 10118 ms  ipc tools_data (0 ms)
+ 10432 ms  ipc history_data (0 ms)
