@@ -6,7 +6,7 @@
 
 <p align="center">
   Optimisation de Windows, des téléviseurs Android TV et des smartphones Android, nettoyage automatisé et clés USB bootables.<br>
-  Un seul fichier de moins d'un Mo, sans installation. Tout est réversible.
+  Exécutable natif Rust autonome, sans installation. Tout est réversible.
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ Pour un téléviseur ou un boîtier Android TV ou Google TV, sur le même résea
 2. Dans OptiTech, page Téléviseur : « Chercher » trouve les appareils du réseau local, « Connecter » établit la liaison. Le téléviseur demande une fois s'il fait confiance au PC.
 3. OptiTech lit le téléviseur et propose un plan, classé par groupes : publicités, pistage, extras du fabricant, applications imposées, assistant vocal. Rien ne change avant votre accord.
 
-Les applications sont désactivées, jamais désinstallées, et la liste est mémorisée avant chaque changement : tout se réactive un par un ou d'un coup. Le lanceur en service, la diffusion (Chromecast), les mises à jour, les entrées HDMI et les services Google ne sont jamais proposés. La liaison passe par adb, l'outil officiel de Google, récupéré via winget à la première utilisation. La démarche s'inspire de [Clean Your TV](https://github.com/udhaykumarbala/cleanyourtv-app).
+Les applications sont désactivées, jamais désinstallées, et la liste est mémorisée avant chaque changement : tout se réactive un par un ou d'un coup. Le lanceur en service, la diffusion (Chromecast), les mises à jour, les entrées HDMI et les services Google ne sont jamais proposés. La liaison passe par `adb`, l'outil officiel de Google, téléchargé directement en HTTPS depuis `dl.google.com` à la première utilisation. La démarche s'inspire de [Clean Your TV](https://github.com/Gathin23/cleanyourtv) et de [Shield Optimizer](https://github.com/bryanroscoe/shield_optimizer).
 
 ## Ses règles
 
@@ -68,7 +68,7 @@ Les applications sont désactivées, jamais désinstallées, et la liste est mé
 
 ## Premier lancement
 
-1. Téléchargez [`OptiTech.exe`](https://github.com/Paulow78/OptiWin/releases/latest/download/OptiTech.exe). Il fonctionne sur Windows 10 et 11, sans installation.
+1. Téléchargez [`OptiTech.exe`](https://github.com/Paulow78/OptiWin/releases/latest/download/OptiTech.exe). Il fonctionne sur Windows 10 et 11 (WebView2), sans installation.
 2. Windows SmartScreen affichera sans doute « Windows a protégé votre ordinateur », car le programme n'est pas signé numériquement. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
 3. Acceptez la demande d'administrateur. Si vous la refusez, OptiTech s'ouvre en mode limité, surtout en lecture seule.
 
@@ -93,14 +93,14 @@ Un `install.wim` de plus de 4 Go est découpé automatiquement. Chaque clé Wind
 
 ## Ce qui est vérifié, et ce qui ne l'est pas encore
 
-**Vérifié en conditions réelles, sur Windows 11 :**
+**Vérifié en conditions réelles et en intégration continue sur Windows :**
 
-- 126 auto-tests (`OptiTech.exe --selftest`) qui ne touchent pas au système : retour arrière des réglages, protection contre les liens symboliques, ISO BIOS + UEFI, téléchargement face à un serveur qui coupe la connexion, fichiers de profil piégés…
+- auto-tests complets (`cargo test` et `OptiTech.exe --selftest`) sans effet sur le système : retour arrière des réglages, protection contre les liens symboliques, détection de doublons SHA-256, catalogues Windows / TV / Android, validations anti-injection, profils piégés, DNS, planificateur et mise à jour ;
+- captures d'écran automatiques en thèmes sombre et clair sur toutes les pages via WebView2 (`--screenshot`) ;
 - l'application de réglages, le nettoyage et le retrait d'applications, lors d'un usage normal ;
-- une vraie clé USB créée en mode « UEFI et BIOS » : un PC a démarré dessus en UEFI, avec Secure Boot actif, et le kit de secours a fonctionné dans l'installateur ;
-- la lecture du vrai catalogue de téléchargement de Microsoft.
+- une vraie clé USB créée en mode « UEFI et BIOS » avec kit de secours.
 
-**Pas encore vérifié :** le démarrage en BIOS, les modes GPT, image brute et multiboot, l'ISO allégée, le téléchargement complet d'une image Windows, une installation avec les réponses automatiques, l'annulation sur le vrai système, l'optimiseur de téléviseur sur un vrai téléviseur (seule la lecture des réponses d'adb est testée), le remplacement de l'exécutable par une vraie mise à jour, et Windows 10, 8.1 et 7.
+**Pas encore vérifié :** le démarrage en BIOS, les modes GPT, image brute et multiboot, l'ISO allégée, le téléchargement complet d'une image Windows, une installation avec les réponses automatiques, l'optimiseur de téléviseur/smartphone sur tous les modèles constructeurs, et le remplacement de l'exécutable par une vraie mise à jour en direct.
 
 Faites vos premiers essais avec une clé vide, et testez une ISO allégée dans une machine virtuelle avant de vous y fier.
 
@@ -114,13 +114,20 @@ Faites vos premiers essais avec une clé vide, et testez une ISO allégée dans 
 
 ## Compiler
 
-Aucun SDK n'est nécessaire : le compilateur C# fourni avec Windows suffit.
+Installez la chaîne [Rust](https://rustup.rs) (MSVC Windows), puis compilez :
 
-```bash
+```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-L'exécutable est créé dans `dist\`. Le code se limite au C# 5, la version de ce compilateur. Les icônes reprennent des tracés de Feather et de Lucide : voir [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Ou directement avec Cargo :
+
+```bash
+cargo build --release
+cargo test
+```
+
+L'exécutable est créé dans `dist\OptiTech.exe` (via `build.ps1`) ou `target\release\OptiTech.exe`. L'interface repose sur `tao` + `wry` (WebView2) avec tout le frontend Liquid Glass embarqué dans le binaire. Les icônes reprennent des tracés de Feather et de Lucide : voir [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Licence
 
